@@ -1,23 +1,27 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../controllers/sign_up_controller.dart';
 import '../../../routes/app_pages.dart';
+import '../../../routes/app_router.dart';
 import '../../../../config/glass_ui.dart';
 
-class SignUpView extends GetView<SignUpController> {
+class SignUpView extends ConsumerWidget {
   const SignUpView({super.key});
 
   // ─── Design Tokens (matching home_view) ────────────────────────────────────────
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(signUpControllerProvider);
+    final controller = ref.read(signUpControllerProvider.notifier);
     return Scaffold(
       backgroundColor: kInk,
       extendBodyBehindAppBar: true,
-      appBar: glassAppBar(title: 'Create Account', onBack: () => Get.back()),
+      appBar: glassAppBar(title: 'Create Account', onBack: () => AppRouter.pop()),
       body: Stack(
         children: [
           Positioned.fill(child: trainerBackground()),
@@ -128,26 +132,24 @@ class SignUpView extends GetView<SignUpController> {
                     label: 'Create Account',
                     accent: kLilac,
                     onPressed: controller.signUp,
-                    child: Obx(
-                      () =>
-                          controller.isLoading.value
-                              ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2.5,
-                                ),
-                              )
-                              : Text(
-                                'Create Account',
-                                style: GoogleFonts.dmSans(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
+                    child:
+                        state.isLoading
+                            ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2.5,
                               ),
-                    ),
+                            )
+                            : Text(
+                              'Create Account',
+                              style: GoogleFonts.dmSans(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
                   ),
                   const SizedBox(height: 20),
 
@@ -164,7 +166,7 @@ class SignUpView extends GetView<SignUpController> {
                           ),
                         ),
                         GestureDetector(
-                          onTap: () => Get.toNamed(Routes.LOGIN),
+                          onTap: () => AppRouter.push(Routes.LOGIN),
                           child: Text(
                             'Sign In',
                             style: GoogleFonts.dmSans(

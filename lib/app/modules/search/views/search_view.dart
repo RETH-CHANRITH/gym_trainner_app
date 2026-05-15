@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
+import '../../../routes/app_router.dart';
 import '../../../../config/glass_ui.dart';
 import '../controllers/search_controller.dart' as sc;
 import '../../../services/favourites_service.dart';
@@ -53,7 +54,7 @@ class SearchView extends GetView<sc.SearchController> {
         children: [
           // Back button
           GestureDetector(
-            onTap: () => Get.back(),
+            onTap: () => AppRouter.pop(),
             child: Container(
               width: 42,
               height: 42,
@@ -269,7 +270,7 @@ class SearchView extends GetView<sc.SearchController> {
     final favSvc = Get.find<FavouritesService>();
     final trainerName = (t['name'] ?? 'Trainer').toString();
     return GestureDetector(
-      onTap: () => Get.toNamed('/trainer-details', arguments: t),
+      onTap: () => AppRouter.push('/trainer-details', extra: t),
       child: Container(
         margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(16),

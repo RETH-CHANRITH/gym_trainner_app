@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
+import '../../../routes/app_router.dart';
 import '../../../../config/glass_ui.dart';
 
 const Color ink = Color(0xFF0A0A0F);
@@ -30,7 +31,7 @@ class _MessagingScreenState extends State<MessagingScreen> {
   @override
   void initState() {
     super.initState();
-    final args = Get.arguments;
+    final args = AppRouter.currentExtra;
     if (args is Map<String, dynamic>) {
       _trainer = args;
     } else {

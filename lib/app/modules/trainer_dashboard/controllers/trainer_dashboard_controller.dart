@@ -61,7 +61,7 @@ class TrainerDashboardController extends GetxController {
   final availability = <String, Map<String, dynamic>>{}.obs;
   final _subs = <StreamSubscription<dynamic>>[];
   final _picker = ImagePicker();
-  final _supabase = Supabase.instance.client;
+  SupabaseClient? _supabase;
 
   @override
   void onInit() {
@@ -295,6 +295,15 @@ class TrainerDashboardController extends GetxController {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null || isUploadingPostImage.value) return;
 
+    final client = _getSupabaseClient();
+    if (client == null) {
+      Get.snackbar(
+        'Storage unavailable',
+        'Supabase is not initialized for image uploads.',
+      );
+      return;
+    }
+
     final picked = await _picker.pickImage(
       source: ImageSource.gallery,
       imageQuality: 85,
@@ -312,7 +321,7 @@ class TrainerDashboardController extends GetxController {
       final path =
           'trainer-posts/${uid}_${DateTime.now().millisecondsSinceEpoch}.$safeExt';
 
-      await _supabase.storage
+      await client.storage
           .from('images')
           .uploadBinary(
             path,
@@ -323,7 +332,7 @@ class TrainerDashboardController extends GetxController {
             ),
           );
 
-      draftPostImageUrl.value = _supabase.storage
+      draftPostImageUrl.value = client.storage
           .from('images')
           .getPublicUrl(path);
       Get.snackbar('Image uploaded', 'Post image is ready.');
@@ -340,6 +349,16 @@ class TrainerDashboardController extends GetxController {
     postTagsController.clear();
     selectedPostCategory.value = postCategories.first;
     draftPostImageUrl.value = '';
+  }
+
+  SupabaseClient? _getSupabaseClient() {
+    if (_supabase != null) return _supabase;
+    try {
+      _supabase = Supabase.instance.client;
+      return _supabase;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<bool> createPostDraft({

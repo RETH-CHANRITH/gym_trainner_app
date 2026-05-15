@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../routes/app_router.dart';
 import '../../../../config/glass_ui.dart';
+import '../../../services/bookings_service.dart';
 import '../controllers/my_bookings_controller.dart';
 
 // ─── Design Tokens ──────────────────────────────────────────────────────────
@@ -17,11 +20,14 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class MyBookingsView extends GetView<MyBookingsController> {
+class MyBookingsView extends ConsumerWidget {
   const MyBookingsView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(myBookingsControllerProvider);
+    final controller = ref.read(myBookingsControllerProvider.notifier);
+    final bookings = ref.watch(bookingsControllerProvider);
     return Scaffold(
       backgroundColor: ink,
       appBar: AppBar(
@@ -29,7 +35,7 @@ class MyBookingsView extends GetView<MyBookingsController> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(CupertinoIcons.back, color: Colors.white),
-          onPressed: () => Get.back(),
+          onPressed: () => AppRouter.pop(),
         ),
         centerTitle: true,
         title: const Text(
@@ -42,39 +48,47 @@ class MyBookingsView extends GetView<MyBookingsController> {
           Positioned.fill(child: trainerBackground()),
           Column(
             children: [
-              _buildTabs(),
+              _buildTabs(state, controller),
               const SizedBox(height: 8),
               Expanded(
-                child: Obx(() {
-                  final list =
-                      controller.tabIndex.value == 0
-                          ? controller.upcomingBookings
-                          : controller.pastBookings;
-                  if (list.isEmpty) {
-                    return Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            CupertinoIcons.calendar_badge_minus,
-                            color: muted,
-                            size: 56,
+                child: Builder(
+                  builder: (_) {
+                    final list =
+                        state.tabIndex == 0
+                            ? bookings.upcomingBookings
+                            : bookings.pastBookings;
+                    if (list.isEmpty) {
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              CupertinoIcons.calendar_badge_minus,
+                              color: muted,
+                              size: 56,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'No bookings here',
+                              style: TextStyle(color: muted, fontSize: 16),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                    return ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+                      itemCount: list.length,
+                      itemBuilder:
+                          (_, i) => _buildBookingCard(
+                            context,
+                            controller,
+                            list[i],
+                            i,
                           ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'No bookings here',
-                            style: TextStyle(color: muted, fontSize: 16),
-                          ),
-                        ],
-                      ),
                     );
-                  }
-                  return ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
-                    itemCount: list.length,
-                    itemBuilder: (_, i) => _buildBookingCard(list[i], i),
-                  );
-                }),
+                  },
+                ),
               ),
             ],
           ),
@@ -83,50 +97,52 @@ class MyBookingsView extends GetView<MyBookingsController> {
     );
   }
 
-  Widget _buildTabs() {
+  Widget _buildTabs(
+    MyBookingsState state,
+    MyBookingsController controller,
+  ) {
     final tabs = ['Upcoming', 'Past'];
-    return Obx(
-      () => Container(
-        margin: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: card,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: stroke),
-        ),
-        child: Row(
-          children: List.generate(tabs.length, (i) {
-            final active = controller.tabIndex.value == i;
-            return Expanded(
-              child: GestureDetector(
-                onTap: () => controller.setTab(i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    color: active ? neon : Colors.transparent,
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  child: Text(
-                    tabs[i],
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: active ? ink : muted,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: stroke),
+      ),
+      child: Row(
+        children: List.generate(tabs.length, (i) {
+          final active = state.tabIndex == i;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () => controller.setTab(i),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: active ? neon : Colors.transparent,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Text(
+                  tabs[i],
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: active ? ink : muted,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
                   ),
                 ),
               ),
-            );
-          }),
-        ),
+            ),
+          );
+        }),
       ),
     );
   }
 
   void _showBookingDetail(
     BuildContext context,
+    MyBookingsController controller,
     Map<String, dynamic> b,
     int index,
   ) {
@@ -458,7 +474,12 @@ class MyBookingsView extends GetView<MyBookingsController> {
     );
   }
 
-  Widget _buildBookingCard(Map<String, dynamic> b, int index) {
+  Widget _buildBookingCard(
+    BuildContext context,
+    MyBookingsController controller,
+    Map<String, dynamic> b,
+    int index,
+  ) {
     final status = b['status'] as String;
     final Color statusColor =
         status == 'confirmed'
@@ -470,7 +491,7 @@ class MyBookingsView extends GetView<MyBookingsController> {
             : coral;
 
     return GestureDetector(
-      onTap: () => _showBookingDetail(Get.context!, b, index),
+      onTap: () => _showBookingDetail(context, controller, b, index),
       child: Container(
         margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(16),

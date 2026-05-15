@@ -1,47 +1,107 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../routes/app_pages.dart';
+import '../../../routes/app_router.dart';
+import '../../../services/snackbar_service.dart';
 
-class ForgotPasswordController extends GetxController {
-  final emailController = TextEditingController();
-  final phoneController = TextEditingController();
-  final otpController = TextEditingController();
-  final newPasswordController = TextEditingController();
-  final confirmPasswordController = TextEditingController();
+class ForgotPasswordState {
+  const ForgotPasswordState({
+    this.currentStep = 0,
+    this.contactMethod,
+    this.isLoading = false,
+    this.isOtpSent = false,
+    this.showPassword = false,
+    this.showConfirmPassword = false,
+    this.otpResendCountdown = 0,
+  });
 
-  final currentStep =
-      0.obs; // 0: Choose method, 1: Enter email/phone, 2: OTP, 3: Reset password
-  final contactMethod = Rx<String?>(null); // 'email' or 'phone'
-  final isLoading = false.obs;
-  final isOtpSent = false.obs;
-  final showPassword = false.obs;
-  final showConfirmPassword = false.obs;
-  final otpResendCountdown = 0.obs;
+  final int currentStep;
+  final String? contactMethod;
+  final bool isLoading;
+  final bool isOtpSent;
+  final bool showPassword;
+  final bool showConfirmPassword;
+  final int otpResendCountdown;
+
+  ForgotPasswordState copyWith({
+    int? currentStep,
+    String? contactMethod,
+    bool? isLoading,
+    bool? isOtpSent,
+    bool? showPassword,
+    bool? showConfirmPassword,
+    int? otpResendCountdown,
+  }) {
+    return ForgotPasswordState(
+      currentStep: currentStep ?? this.currentStep,
+      contactMethod: contactMethod ?? this.contactMethod,
+      isLoading: isLoading ?? this.isLoading,
+      isOtpSent: isOtpSent ?? this.isOtpSent,
+      showPassword: showPassword ?? this.showPassword,
+      showConfirmPassword: showConfirmPassword ?? this.showConfirmPassword,
+      otpResendCountdown: otpResendCountdown ?? this.otpResendCountdown,
+    );
+  }
+}
+
+final forgotPasswordControllerProvider =
+    AutoDisposeNotifierProvider<ForgotPasswordController, ForgotPasswordState>(
+      ForgotPasswordController.new,
+    );
+
+class ForgotPasswordController
+    extends AutoDisposeNotifier<ForgotPasswordState> {
+  late final TextEditingController emailController;
+  late final TextEditingController phoneController;
+  late final TextEditingController otpController;
+  late final TextEditingController newPasswordController;
+  late final TextEditingController confirmPasswordController;
 
   final _auth = FirebaseAuth.instance;
   String? _verificationId;
   int? _tokenResend;
+  Timer? _otpTimer;
 
   @override
-  void onClose() {
-    emailController.dispose();
-    phoneController.dispose();
-    otpController.dispose();
-    newPasswordController.dispose();
-    confirmPasswordController.dispose();
-    super.onClose();
+  ForgotPasswordState build() {
+    emailController = TextEditingController();
+    phoneController = TextEditingController();
+    otpController = TextEditingController();
+    newPasswordController = TextEditingController();
+    confirmPasswordController = TextEditingController();
+
+    ref.onDispose(() {
+      _otpTimer?.cancel();
+      emailController.dispose();
+      phoneController.dispose();
+      otpController.dispose();
+      newPasswordController.dispose();
+      confirmPasswordController.dispose();
+    });
+
+    return const ForgotPasswordState();
   }
 
   // ─── Step 1: User chooses email or phone ───────────────────────────────────
   void selectContactMethod(String method) {
-    contactMethod.value = method;
-    currentStep.value = 1;
+    state = state.copyWith(contactMethod: method, currentStep: 1);
+  }
+
+  void setShowPassword(bool value) {
+    state = state.copyWith(showPassword: value);
+  }
+
+  void setShowConfirmPassword(bool value) {
+    state = state.copyWith(showConfirmPassword: value);
   }
 
   // ─── Step 2: Send OTP ───────────────────────────────────────────────────────
   Future<void> sendOtp() async {
-    if (contactMethod.value == 'email') {
+    if (state.contactMethod == 'email') {
       await _sendEmailOtp();
     } else {
       await _sendPhoneOtp();
@@ -50,11 +110,11 @@ class ForgotPasswordController extends GetxController {
 
   Future<void> _sendEmailOtp() async {
     if (emailController.text.isEmpty) {
-      Get.snackbar('Error', 'Please enter your email address');
+      SnackbarService.show('Error', 'Please enter your email address');
       return;
     }
 
-    isLoading.value = true;
+    state = state.copyWith(isLoading: true);
     try {
       // Check if user exists with this email
       final signinMethods = await _auth.fetchSignInMethodsForEmail(
@@ -62,33 +122,34 @@ class ForgotPasswordController extends GetxController {
       );
 
       if (signinMethods.isEmpty) {
-        Get.snackbar('Error', 'No account found with this email');
-        isLoading.value = false;
+        SnackbarService.show('Error', 'No account found with this email');
+        state = state.copyWith(isLoading: false);
         return;
       }
 
       // Send password reset email
       await _auth.sendPasswordResetEmail(email: emailController.text);
 
-      isOtpSent.value = true;
-      currentStep.value = 2;
+      state = state.copyWith(isOtpSent: true, currentStep: 2);
       _startOtpResendCountdown();
 
-      Get.snackbar(
+      SnackbarService.show(
         'Email Sent',
         'Password reset link sent to ${emailController.text}',
-        snackPosition: SnackPosition.TOP,
       );
     } on FirebaseAuthException catch (e) {
-      Get.snackbar('Error', e.message ?? 'Failed to send reset email');
+      SnackbarService.show(
+        'Error',
+        e.message ?? 'Failed to send reset email',
+      );
     } finally {
-      isLoading.value = false;
+      state = state.copyWith(isLoading: false);
     }
   }
 
   Future<void> _sendPhoneOtp() async {
     if (phoneController.text.isEmpty) {
-      Get.snackbar('Error', 'Please enter your phone number');
+      SnackbarService.show('Error', 'Please enter your phone number');
       return;
     }
 
@@ -98,32 +159,29 @@ class ForgotPasswordController extends GetxController {
       phoneNumber = '+${phoneNumber}';
     }
 
-    isLoading.value = true;
+    state = state.copyWith(isLoading: true);
     try {
       await _auth.verifyPhoneNumber(
         phoneNumber: phoneNumber,
         verificationCompleted: (PhoneAuthCredential credential) async {
           // Auto-retrieve SMS code
           await _auth.signInWithCredential(credential);
-          isOtpSent.value = true;
-          currentStep.value = 3;
+          state = state.copyWith(isOtpSent: true, currentStep: 3);
         },
         verificationFailed: (FirebaseAuthException e) {
-          Get.snackbar('Error', e.message ?? 'Phone verification failed');
-          isLoading.value = false;
+          SnackbarService.show(
+            'Error',
+            e.message ?? 'Phone verification failed',
+          );
+          state = state.copyWith(isLoading: false);
         },
         codeSent: (String verificationId, int? resendToken) {
           _verificationId = verificationId;
           _tokenResend = resendToken;
-          isOtpSent.value = true;
-          currentStep.value = 2;
+          state = state.copyWith(isOtpSent: true, currentStep: 2);
           _startOtpResendCountdown();
-          Get.snackbar(
-            'Code Sent',
-            'OTP sent to $phoneNumber',
-            snackPosition: SnackPosition.TOP,
-          );
-          isLoading.value = false;
+          SnackbarService.show('Code Sent', 'OTP sent to $phoneNumber');
+          state = state.copyWith(isLoading: false);
         },
         codeAutoRetrievalTimeout: (String verificationId) {
           _verificationId = verificationId;
@@ -131,31 +189,31 @@ class ForgotPasswordController extends GetxController {
         timeout: const Duration(minutes: 2),
       );
     } catch (e) {
-      Get.snackbar('Error', 'Failed to send OTP');
-      isLoading.value = false;
+      SnackbarService.show('Error', 'Failed to send OTP');
+      state = state.copyWith(isLoading: false);
     }
   }
 
   // ─── Step 3: Verify OTP and proceed to password reset ───────────────────────
   Future<void> verifyOtp() async {
     if (otpController.text.isEmpty) {
-      Get.snackbar('Error', 'Please enter the OTP');
+      SnackbarService.show('Error', 'Please enter the OTP');
       return;
     }
 
-    if (contactMethod.value == 'email') {
+    if (state.contactMethod == 'email') {
       // For email, OTP verification is handled via the reset link
       // so we just move to password reset step
-      currentStep.value = 3;
+      state = state.copyWith(currentStep: 3);
       return;
     }
 
     if (_verificationId == null) {
-      Get.snackbar('Error', 'Verification ID not found');
+      SnackbarService.show('Error', 'Verification ID not found');
       return;
     }
 
-    isLoading.value = true;
+    state = state.copyWith(isLoading: true);
     try {
       final credential = PhoneAuthProvider.credential(
         verificationId: _verificationId!,
@@ -163,33 +221,33 @@ class ForgotPasswordController extends GetxController {
       );
 
       await _auth.signInWithCredential(credential);
-      currentStep.value = 3;
-      Get.snackbar('Success', 'OTP verified successfully');
+      state = state.copyWith(currentStep: 3);
+      SnackbarService.show('Success', 'OTP verified successfully');
     } on FirebaseAuthException catch (e) {
-      Get.snackbar('Error', e.message ?? 'Invalid OTP');
+      SnackbarService.show('Error', e.message ?? 'Invalid OTP');
     } finally {
-      isLoading.value = false;
+      state = state.copyWith(isLoading: false);
     }
   }
 
   // ─── Step 4: Reset Password ────────────────────────────────────────────────
   Future<void> resetPassword() async {
     if (newPasswordController.text.isEmpty) {
-      Get.snackbar('Error', 'Please enter new password');
+      SnackbarService.show('Error', 'Please enter new password');
       return;
     }
 
     if (newPasswordController.text != confirmPasswordController.text) {
-      Get.snackbar('Error', 'Passwords do not match');
+      SnackbarService.show('Error', 'Passwords do not match');
       return;
     }
 
     if (newPasswordController.text.length < 6) {
-      Get.snackbar('Error', 'Password must be at least 6 characters');
+      SnackbarService.show('Error', 'Password must be at least 6 characters');
       return;
     }
 
-    isLoading.value = true;
+    state = state.copyWith(isLoading: true);
     try {
       final user = _auth.currentUser;
       if (user != null) {
@@ -197,27 +255,26 @@ class ForgotPasswordController extends GetxController {
         // Sign out to allow login with new password
         await _auth.signOut();
 
-        Get.snackbar(
+        SnackbarService.show(
           'Success',
           'Password reset successfully. Please login with your new password.',
-          snackPosition: SnackPosition.TOP,
         );
 
         await Future.delayed(const Duration(seconds: 1));
-        Get.offAllNamed(Routes.LOGIN);
+        AppRouter.go(Routes.LOGIN);
       }
     } on FirebaseAuthException catch (e) {
-      Get.snackbar('Error', e.message ?? 'Failed to reset password');
+      SnackbarService.show('Error', e.message ?? 'Failed to reset password');
     } finally {
-      isLoading.value = false;
+      state = state.copyWith(isLoading: false);
     }
   }
 
   // ─── Resend OTP ────────────────────────────────────────────────────────────
   Future<void> resendOtp() async {
-    if (otpResendCountdown.value > 0) return;
+    if (state.otpResendCountdown > 0) return;
 
-    if (contactMethod.value == 'email') {
+    if (state.contactMethod == 'email') {
       await _sendEmailOtp();
     } else {
       // Resend phone OTP with token
@@ -229,23 +286,29 @@ class ForgotPasswordController extends GetxController {
 
   // ─── Helper: Start resend countdown ────────────────────────────────────────
   void _startOtpResendCountdown() {
-    otpResendCountdown.value = 60;
-    Future.delayed(const Duration(seconds: 1), () {
-      if (otpResendCountdown.value > 0) {
-        otpResendCountdown.value--;
-        _startOtpResendCountdown();
+    _otpTimer?.cancel();
+    state = state.copyWith(otpResendCountdown: 60);
+    _otpTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      final next = state.otpResendCountdown - 1;
+      if (next <= 0) {
+        timer.cancel();
+        state = state.copyWith(otpResendCountdown: 0);
+      } else {
+        state = state.copyWith(otpResendCountdown: next);
       }
     });
   }
 
   // ─── Go back to previous step ──────────────────────────────────────────────
   void goBack() {
-    if (currentStep.value > 0) {
-      currentStep.value--;
-      isOtpSent.value = false;
-      otpResendCountdown.value = 0;
+    if (state.currentStep > 0) {
+      state = state.copyWith(
+        currentStep: state.currentStep - 1,
+        isOtpSent: false,
+        otpResendCountdown: 0,
+      );
     } else {
-      Get.back();
+      AppRouter.pop();
     }
   }
 }

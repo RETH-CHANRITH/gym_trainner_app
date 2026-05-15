@@ -7,7 +7,9 @@ import 'package:animated_bottom_navigation_bar/animated_bottom_navigation_bar.da
 import 'package:gym_trainer/app/modules/favorite/views/favorite_view.dart';
 import 'package:gym_trainer/app/modules/profile/views/profile_screen.dart';
 import 'package:gym_trainer/app/modules/messaging/views/messaging_screen.dart';
+import '../../../routes/app_router.dart';
 import '../../../services/favourites_service.dart';
+import '../../../services/snackbar_service.dart';
 import '../controllers/home_controller.dart';
 import '../../../../config/glass_ui.dart';
 
@@ -35,99 +37,67 @@ class HomeView extends GetView<HomeController> {
       CupertinoIcons.chat_bubble_fill,
       CupertinoIcons.person_fill,
     ];
-    final labelList = ['Home', 'Favorite', 'Messages', 'Profile'];
 
     final pages = [
-      _buildHomeTab(),
+      _buildHomeBody(context),
       const FavouriteView(),
       const MessagingScreen(),
       const ProfileScreen(),
     ];
 
-    return Obx(
-      () => Scaffold(
-        backgroundColor: Colors.transparent,
-        extendBody: true,
+    return Obx(() {
+      final index = controller.currentIndex.value;
+      return Scaffold(
+        backgroundColor: ink,
         body: Stack(
           children: [
             Positioned.fill(child: trainerBackground()),
-            IndexedStack(index: controller.currentIndex.value, children: pages),
+            pages[index],
           ],
         ),
-        bottomNavigationBar: AnimatedBottomNavigationBar.builder(
-          backgroundColor: surface,
-          itemCount: iconList.length,
-          tabBuilder: (int index, bool isActive) {
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOutCubic,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: isActive ? neon : Colors.transparent,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(
-                      iconList[index],
-                      size: 22,
-                      color: isActive ? ink : muted,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    labelList[index],
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                      color: isActive ? neon : muted,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-          activeIndex: controller.currentIndex.value,
-          gapLocation: GapLocation.none,
-          notchSmoothness: NotchSmoothness.softEdge,
-          leftCornerRadius: 28,
-          rightCornerRadius: 28,
-          height: 82,
-          splashColor: neon.withValues(alpha: 0.12),
-          onTap: controller.changeTab,
+        floatingActionButton: FloatingActionButton(
+          onPressed: controller.navigateToSearch,
+          backgroundColor: neon,
+          child: const Icon(CupertinoIcons.search, color: ink),
         ),
-      ),
-    );
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+        bottomNavigationBar: AnimatedBottomNavigationBar(
+          icons: iconList,
+          activeIndex: index,
+          gapLocation: GapLocation.center,
+          notchSmoothness: NotchSmoothness.softEdge,
+          onTap: controller.changeTab,
+          backgroundColor: surface,
+          activeColor: neon,
+          inactiveColor: muted,
+        ),
+      );
+    });
   }
 
-  Widget _buildHomeTab() {
-    return CustomScrollView(
-      physics: const BouncingScrollPhysics(),
-      slivers: [
-        _buildSliverHeader(),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          sliver: SliverList(
-            delegate: SliverChildListDelegate([
-              const SizedBox(height: 28),
-              _buildGreeting(),
-              const SizedBox(height: 24),
-              _buildSearchBar(),
-              const SizedBox(height: 32),
-              _buildQuickActions(),
-              const SizedBox(height: 32),
-              _buildCategoryTabs(),
-              const SizedBox(height: 32),
-              _buildUpcomingSessionsSection(),
-              Column(
+  Widget _buildHomeBody(BuildContext context) {
+    return SafeArea(
+      bottom: false,
+      child: CustomScrollView(
+        slivers: [
+          _buildSliverHeader(),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
                 children: [
+                  _buildGreeting(),
+                  const SizedBox(height: 16),
+                  _buildSearchBar(),
+                  const SizedBox(height: 20),
+                  _buildQuickActions(context),
+                  const SizedBox(height: 26),
+                  _buildUpcomingSessionsSection(),
+                  _buildCategoryTabs(),
+                  const SizedBox(height: 16),
                   Obx(() {
-                    const cats = [
+                    final cats = [
                       'Strength',
                       'Yoga',
                       'Cardio',
@@ -150,10 +120,10 @@ class HomeView extends GetView<HomeController> {
                   const SizedBox(height: 100),
                 ],
               ),
-            ]),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -527,7 +497,7 @@ class HomeView extends GetView<HomeController> {
         children: [
           _buildLabel(
             'Upcoming Sessions',
-            onSeeAll: () => Get.toNamed('/all-sessions'),
+            onSeeAll: () => AppRouter.push('/all-sessions'),
           ),
           const SizedBox(height: 16),
           ...controller.upcomingBookings
@@ -554,7 +524,7 @@ class HomeView extends GetView<HomeController> {
     final portrait = booking['portrait'] as int?;
 
     return GestureDetector(
-      onTap: () => Get.toNamed('/all-sessions'),
+      onTap: () => AppRouter.push('/all-sessions'),
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
@@ -1146,7 +1116,7 @@ class HomeView extends GetView<HomeController> {
                 // Book Session Button
                 GestureDetector(
                   onTap: () {
-                    Get.toNamed('/book-session', arguments: trainer);
+                    AppRouter.push('/book-session', extra: trainer);
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -1217,7 +1187,7 @@ class HomeView extends GetView<HomeController> {
   }
 
   // ─── Quick Actions ────────────────────────────────────────────────────────
-  Widget _buildQuickActions() {
+  Widget _buildQuickActions(BuildContext context) {
     final actions = [
       {
         'icon': CupertinoIcons.calendar,
@@ -1241,7 +1211,7 @@ class HomeView extends GetView<HomeController> {
         'icon': CupertinoIcons.headphones,
         'label': 'Support',
         'color': coral,
-        'onTap': () => _showSupportSheet(),
+        'onTap': () => _showSupportSheet(context),
       },
     ];
 
@@ -1389,78 +1359,77 @@ class HomeView extends GetView<HomeController> {
   }
 
   // ─── Support Bottom Sheet ─────────────────────────────────────────────────
-  void _showSupportSheet() {
-    Get.bottomSheet(
-      Container(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
-        decoration: const BoxDecoration(
-          color: card,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // drag handle
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: stroke,
-                  borderRadius: BorderRadius.circular(2),
+  void _showSupportSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) {
+        return Container(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
+          decoration: const BoxDecoration(
+            color: card,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: stroke,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Contact Support',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
+              const SizedBox(height: 20),
+              const Text(
+                'Contact Support',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Our team is available 24 / 7 to help you.',
-              style: TextStyle(color: muted, fontSize: 14),
-            ),
-            const SizedBox(height: 24),
-            _supportTile(
-              icon: CupertinoIcons.chat_bubble_text,
-              label: 'Live Chat',
-              sub: 'Avg. response < 2 min',
-              accent: sky,
-              onTap: () {
-                Get.back();
-                Get.toNamed('/message-screen');
-              },
-            ),
-            const SizedBox(height: 12),
-            _supportTile(
-              icon: CupertinoIcons.envelope,
-              label: 'Email Us',
-              sub: 'support@gymtrainer.app',
-              accent: lilac,
-              onTap: () {
-                Get.back();
-                Get.snackbar(
-                  'Email Support',
-                  'support@gymtrainer.app',
-                  snackPosition: SnackPosition.BOTTOM,
-                  backgroundColor: card,
-                  colorText: Colors.white,
-                  margin: const EdgeInsets.all(16),
-                  borderRadius: 12,
-                  icon: const Icon(CupertinoIcons.envelope_fill, color: lilac),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-      isScrollControlled: true,
+              const SizedBox(height: 6),
+              Text(
+                'Our team is available 24 / 7 to help you.',
+                style: TextStyle(color: muted, fontSize: 14),
+              ),
+              const SizedBox(height: 24),
+              _supportTile(
+                icon: CupertinoIcons.chat_bubble_text,
+                label: 'Live Chat',
+                sub: 'Avg. response < 2 min',
+                accent: sky,
+                onTap: () {
+                  AppRouter.pop();
+                  AppRouter.push('/message-screen');
+                },
+              ),
+              const SizedBox(height: 12),
+              _supportTile(
+                icon: CupertinoIcons.envelope,
+                label: 'Email Us',
+                sub: 'support@gymtrainer.app',
+                accent: lilac,
+                onTap: () {
+                  AppRouter.pop();
+                  SnackbarService.show(
+                    'Email Support',
+                    'support@gymtrainer.app',
+                    backgroundColor: card,
+                    textColor: Colors.white,
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

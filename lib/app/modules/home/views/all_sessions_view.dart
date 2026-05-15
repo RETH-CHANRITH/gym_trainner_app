@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
+import '../../../routes/app_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../config/glass_ui.dart';
 import '../../../services/favourites_service.dart';
@@ -255,7 +256,7 @@ class _AllSessionsViewState extends State<AllSessionsView>
         elevation: 0,
         leading: IconButton(
           icon: const Icon(CupertinoIcons.back, color: Colors.white),
-          onPressed: () => Get.back(),
+              onPressed: () => AppRouter.pop(),
         ),
         centerTitle: true,
         title: const Text(
@@ -461,18 +462,18 @@ class _AllSessionsViewState extends State<AllSessionsView>
         if (s['type'] == 'Video') {
           _showVideoDetail(s);
         } else {
-          Get.toNamed(
-            '/trainer-details',
-            arguments: {
-              'name': s['trainer'],
-              'specialty': s['specialty'],
-              'rating': s['rating'] ?? 4.5,
-              'sessions': s['sessions'] ?? 0,
-              'portrait': s['portrait'],
-              'price': s['price'],
-              'isAvailable': s['isAvailable'] ?? (s['status'] == 'open'),
-            },
-          );
+              AppRouter.push(
+                '/trainer-details',
+                extra: {
+                  'name': s['trainer'],
+                  'specialty': s['specialty'],
+                  'rating': s['rating'] ?? 4.5,
+                  'sessions': s['sessions'] ?? 0,
+                  'portrait': s['portrait'],
+                  'price': s['price'],
+                  'isAvailable': s['isAvailable'] ?? (s['status'] == 'open'),
+                },
+              );
         }
       },
       child: Container(
@@ -605,9 +606,9 @@ class _AllSessionsViewState extends State<AllSessionsView>
                   child: ElevatedButton(
                     onPressed:
                         isOpen
-                            ? () => Get.toNamed(
+                            ? () => AppRouter.push(
                               '/book-session',
-                              arguments: {
+                              extra: {
                                 'name': s['trainer'],
                                 'specialty': s['specialty'],
                                 'portrait': s['portrait'],

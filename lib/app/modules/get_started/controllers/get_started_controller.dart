@@ -1,23 +1,24 @@
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class GetStartedController extends GetxController {
-  @override
-  void onInit() {
-    super.onInit();
-  }
+import '../../../routes/app_router.dart';
 
-  @override
-  void onReady() {
-    super.onReady();
-  }
+class GetStartedState {
+  const GetStartedState();
+}
 
+final getStartedControllerProvider =
+    AutoDisposeNotifierProvider<GetStartedController, GetStartedState>(
+      GetStartedController.new,
+    );
+
+class GetStartedController extends AutoDisposeNotifier<GetStartedState> {
   @override
-  void onClose() {
-    super.onClose();
+  GetStartedState build() {
+    return const GetStartedState();
   }
 
   void startProfile() {
     // Navigate to Gender Selection screen
-    Get.toNamed('/gender-selection');
+    AppRouter.push('/gender-selection');
   }
 }

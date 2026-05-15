@@ -13,3 +13,8 @@ class ConfigEnvironments {
     return {'env': Environments.QAS}; 
   }
 }
+
+class SupabaseConfig {
+  static const url = 'https://wrnimhuovvyhysiufffd.supabase.co';
+  static const anonKey = 'sb_publishable_xvMtCowrDemE1eJqncN--g_oKq3-S3G';
+}

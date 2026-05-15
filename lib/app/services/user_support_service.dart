@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get/get.dart';
+import 'snackbar_service.dart';
 
 class UserSupportService extends GetxService {
   final _auth = FirebaseAuth.instance;
@@ -13,14 +14,17 @@ class UserSupportService extends GetxService {
   }) async {
     final user = _auth.currentUser;
     if (user == null) {
-      Get.snackbar('Login required', 'Please login to contact support.');
+      SnackbarService.show(
+        'Login required',
+        'Please login to contact support.',
+      );
       return false;
     }
 
     final trimmedSubject = subject.trim();
     final trimmedMessage = message.trim();
     if (trimmedSubject.isEmpty || trimmedMessage.length < 10) {
-      Get.snackbar(
+      SnackbarService.show(
         'Invalid ticket',
         'Please add a subject and at least 10 characters in your message.',
       );
@@ -48,13 +52,16 @@ class UserSupportService extends GetxService {
   Future<bool> requestAccountDeletion({required String reason}) async {
     final user = _auth.currentUser;
     if (user == null) {
-      Get.snackbar('Login required', 'Please login to submit this request.');
+      SnackbarService.show(
+        'Login required',
+        'Please login to submit this request.',
+      );
       return false;
     }
 
     final trimmedReason = reason.trim();
     if (trimmedReason.length < 10) {
-      Get.snackbar(
+      SnackbarService.show(
         'Reason required',
         'Please provide at least 10 characters for the deletion reason.',
       );

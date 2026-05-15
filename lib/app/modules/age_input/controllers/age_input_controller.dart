@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../routes/app_router.dart';
+import '../../../services/snackbar_service.dart';
 import '../../../services/user_profile_service.dart';
 
 class AgeInputController extends GetxController {
@@ -14,14 +16,14 @@ class AgeInputController extends GetxController {
   void nextStep() {
     if (age.value != null && age.value! > 0 && age.value! < 150) {
       Get.find<UserProfileService>().age.value = age.value!;
-      Get.toNamed('/weight-input');
+      AppRouter.push('/weight-input');
     } else {
-      Get.snackbar('Error', 'Please enter a valid age');
+      SnackbarService.show('Error', 'Please enter a valid age');
     }
   }
 
   void goBack() {
-    Get.back();
+    AppRouter.pop();
   }
 
   @override

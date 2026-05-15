@@ -584,7 +584,7 @@ class _AvailabilityTab extends StatelessWidget {
                         const Spacer(),
                         Switch(
                           value: enabled,
-                          activeThumbColor: kNeon,
+                          activeColor: kNeon,
                           onChanged:
                               (v) => controller.updateDayAvailability(
                                 day: day,
@@ -823,7 +823,8 @@ class _AvailabilityTab extends StatelessWidget {
 
   TimeOfDay _parseTime(String raw) {
     final parts = raw.split(':');
-    final hour = int.tryParse(parts.firstOrNull ?? '') ?? 9;
+    final hourStr = parts.isNotEmpty ? parts.first : '';
+    final hour = int.tryParse(hourStr) ?? 9;
     final minute = int.tryParse(parts.length > 1 ? parts[1] : '') ?? 0;
     return TimeOfDay(hour: hour, minute: minute);
   }
@@ -1592,7 +1593,7 @@ class _CreateTrainerPostScreenState extends State<_CreateTrainerPostScreen> {
                   ),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
-                    initialValue: _selectedCategory,
+                    value: _selectedCategory,
                     dropdownColor: const Color(0xFF191923),
                     style: const TextStyle(color: Colors.white),
                     isExpanded: true,

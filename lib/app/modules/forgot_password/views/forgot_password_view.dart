@@ -1,33 +1,36 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import '../../../../config/glass_ui.dart';
 import '../controllers/forgot_password_controller.dart';
+import '../../../routes/app_router.dart';
 
-class ForgotPasswordView extends GetView<ForgotPasswordController> {
+class ForgotPasswordView extends ConsumerWidget {
   const ForgotPasswordView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(forgotPasswordControllerProvider);
+    final controller = ref.read(forgotPasswordControllerProvider.notifier);
     return Scaffold(
       backgroundColor: kInk,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         elevation: 0,
         backgroundColor: Colors.transparent,
-        leading: Obx(
-          () =>
-              controller.currentStep.value == 0
-                  ? IconButton(
-                    icon: Icon(Icons.arrow_back, color: kSky),
-                    onPressed: () => Get.back(),
-                  )
-                  : IconButton(
-                    icon: Icon(Icons.arrow_back, color: kSky),
-                    onPressed: controller.goBack,
-                  ),
-        ),
+        leading:
+            state.currentStep == 0
+                ? IconButton(
+                  icon: Icon(Icons.arrow_back, color: kSky),
+                  onPressed: () => AppRouter.pop(),
+                )
+                : IconButton(
+                  icon: Icon(Icons.arrow_back, color: kSky),
+                  onPressed: controller.goBack,
+                ),
         title: Text(
           'Reset Password',
           style: GoogleFonts.dmSans(
@@ -41,32 +44,30 @@ class ForgotPasswordView extends GetView<ForgotPasswordController> {
         children: [
           Positioned.fill(child: trainerBackground()),
           SafeArea(
-            child: Obx(
-              () => Column(
-                children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 24,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (controller.currentStep.value == 0)
-                            _buildChooseMethodStep(),
-                          if (controller.currentStep.value == 1)
-                            _buildEnterContactStep(),
-                          if (controller.currentStep.value == 2)
-                            _buildVerifyOtpStep(),
-                          if (controller.currentStep.value == 3)
-                            _buildResetPasswordStep(),
-                        ],
-                      ),
+            child: Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 24,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (state.currentStep == 0)
+                          _buildChooseMethodStep(controller),
+                        if (state.currentStep == 1)
+                          _buildEnterContactStep(state, controller),
+                        if (state.currentStep == 2)
+                          _buildVerifyOtpStep(state, controller),
+                        if (state.currentStep == 3)
+                          _buildResetPasswordStep(state, controller),
+                      ],
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],
@@ -75,7 +76,7 @@ class ForgotPasswordView extends GetView<ForgotPasswordController> {
   }
 
   // ─── Step 0: Choose contact method ─────────────────────────────────────────
-  Widget _buildChooseMethodStep() {
+  Widget _buildChooseMethodStep(ForgotPasswordController controller) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -180,8 +181,11 @@ class ForgotPasswordView extends GetView<ForgotPasswordController> {
   }
 
   // ─── Step 1: Enter contact method (email or phone) ──────────────────────────
-  Widget _buildEnterContactStep() {
-    final isEmail = controller.contactMethod.value == 'email';
+  Widget _buildEnterContactStep(
+    ForgotPasswordState state,
+    ForgotPasswordController controller,
+  ) {
+    final isEmail = state.contactMethod == 'email';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -216,38 +220,36 @@ class ForgotPasswordView extends GetView<ForgotPasswordController> {
               isEmail ? TextInputType.emailAddress : TextInputType.phone,
         ),
         const SizedBox(height: 32),
-        Obx(
-          () => SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton(
-              onPressed: controller.isLoading.value ? null : controller.sendOtp,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: kNeon,
-                disabledBackgroundColor: kNeon.withOpacity(0.5),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+        SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: ElevatedButton(
+            onPressed: state.isLoading ? null : controller.sendOtp,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: kNeon,
+              disabledBackgroundColor: kNeon.withOpacity(0.5),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
-              child:
-                  controller.isLoading.value
-                      ? const SizedBox(
-                        height: 24,
-                        width: 24,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(kInk),
-                        ),
-                      )
-                      : Text(
-                        'Send Code',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: kInk,
-                        ),
-                      ),
             ),
+            child:
+                state.isLoading
+                    ? const SizedBox(
+                      height: 24,
+                      width: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(kInk),
+                      ),
+                    )
+                    : Text(
+                      'Send Code',
+                      style: GoogleFonts.dmSans(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: kInk,
+                      ),
+                    ),
           ),
         ),
         const SizedBox(height: 40),
@@ -256,7 +258,10 @@ class ForgotPasswordView extends GetView<ForgotPasswordController> {
   }
 
   // ─── Step 2: Verify OTP ─────────────────────────────────────────────────────
-  Widget _buildVerifyOtpStep() {
+  Widget _buildVerifyOtpStep(
+    ForgotPasswordState state,
+    ForgotPasswordController controller,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -286,21 +291,19 @@ class ForgotPasswordView extends GetView<ForgotPasswordController> {
           keyboardType: TextInputType.number,
         ),
         const SizedBox(height: 20),
-        Obx(
-          () => Center(
-            child: Text(
-              controller.otpResendCountdown.value > 0
-                  ? 'Resend code in ${controller.otpResendCountdown.value}s'
-                  : 'Didn\'t receive code?',
-              style: GoogleFonts.dmSans(
-                fontSize: 12,
-                fontWeight: FontWeight.w400,
-                color: controller.otpResendCountdown.value > 0 ? kMuted : kSky,
-              ),
+        Center(
+          child: Text(
+            state.otpResendCountdown > 0
+                ? 'Resend code in ${state.otpResendCountdown}s'
+                : 'Didn\'t receive code?',
+            style: GoogleFonts.dmSans(
+              fontSize: 12,
+              fontWeight: FontWeight.w400,
+              color: state.otpResendCountdown > 0 ? kMuted : kSky,
             ),
           ),
         ),
-        if (controller.otpResendCountdown.value == 0)
+        if (state.otpResendCountdown == 0)
           Align(
             child: TextButton(
               onPressed: controller.resendOtp,
@@ -315,39 +318,36 @@ class ForgotPasswordView extends GetView<ForgotPasswordController> {
             ),
           ),
         const SizedBox(height: 32),
-        Obx(
-          () => SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton(
-              onPressed:
-                  controller.isLoading.value ? null : controller.verifyOtp,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: kNeon,
-                disabledBackgroundColor: kNeon.withOpacity(0.5),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+        SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: ElevatedButton(
+            onPressed: state.isLoading ? null : controller.verifyOtp,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: kNeon,
+              disabledBackgroundColor: kNeon.withOpacity(0.5),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
-              child:
-                  controller.isLoading.value
-                      ? const SizedBox(
-                        height: 24,
-                        width: 24,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(kInk),
-                        ),
-                      )
-                      : Text(
-                        'Verify Code',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: kInk,
-                        ),
-                      ),
             ),
+            child:
+                state.isLoading
+                    ? const SizedBox(
+                      height: 24,
+                      width: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(kInk),
+                      ),
+                    )
+                    : Text(
+                      'Verify Code',
+                      style: GoogleFonts.dmSans(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: kInk,
+                      ),
+                    ),
           ),
         ),
         const SizedBox(height: 40),
@@ -356,7 +356,10 @@ class ForgotPasswordView extends GetView<ForgotPasswordController> {
   }
 
   // ─── Step 3: Reset Password ────────────────────────────────────────────────
-  Widget _buildResetPasswordStep() {
+  Widget _buildResetPasswordStep(
+    ForgotPasswordState state,
+    ForgotPasswordController controller,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -379,63 +382,56 @@ class ForgotPasswordView extends GetView<ForgotPasswordController> {
           ),
         ),
         const SizedBox(height: 40),
-        Obx(
-          () => _buildGlassTextField(
-            controller: controller.newPasswordController,
-            hintText: 'New Password',
-            icon: Icons.lock_rounded,
-            isPassword: true,
-            showPassword: controller.showPassword.value,
-            onShowPasswordChanged:
-                (value) => controller.showPassword.value = value,
-          ),
+        _buildGlassTextField(
+          controller: controller.newPasswordController,
+          hintText: 'New Password',
+          icon: Icons.lock_rounded,
+          isPassword: true,
+          showPassword: state.showPassword,
+          onShowPasswordChanged:
+              (value) => controller.setShowPassword(value),
         ),
         const SizedBox(height: 18),
-        Obx(
-          () => _buildGlassTextField(
-            controller: controller.confirmPasswordController,
-            hintText: 'Confirm Password',
-            icon: Icons.lock_rounded,
-            isPassword: true,
-            showPassword: controller.showConfirmPassword.value,
-            onShowPasswordChanged:
-                (value) => controller.showConfirmPassword.value = value,
-          ),
+        _buildGlassTextField(
+          controller: controller.confirmPasswordController,
+          hintText: 'Confirm Password',
+          icon: Icons.lock_rounded,
+          isPassword: true,
+          showPassword: state.showConfirmPassword,
+          onShowPasswordChanged:
+              (value) => controller.setShowConfirmPassword(value),
         ),
         const SizedBox(height: 40),
-        Obx(
-          () => SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton(
-              onPressed:
-                  controller.isLoading.value ? null : controller.resetPassword,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: kNeon,
-                disabledBackgroundColor: kNeon.withOpacity(0.5),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+        SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: ElevatedButton(
+            onPressed: state.isLoading ? null : controller.resetPassword,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: kNeon,
+              disabledBackgroundColor: kNeon.withOpacity(0.5),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
-              child:
-                  controller.isLoading.value
-                      ? const SizedBox(
-                        height: 24,
-                        width: 24,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(kInk),
-                        ),
-                      )
-                      : Text(
-                        'Reset Password',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: kInk,
-                        ),
-                      ),
             ),
+            child:
+                state.isLoading
+                    ? const SizedBox(
+                      height: 24,
+                      width: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(kInk),
+                      ),
+                    )
+                    : Text(
+                      'Reset Password',
+                      style: GoogleFonts.dmSans(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: kInk,
+                      ),
+                    ),
           ),
         ),
         const SizedBox(height: 40),

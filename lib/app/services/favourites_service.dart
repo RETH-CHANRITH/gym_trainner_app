@@ -1,33 +1,50 @@
+import 'dart:async';
 import 'dart:convert';
-import 'package:get/get.dart';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Singleton service that stores the user's favourite trainers reactively.
 /// Any screen can read/toggle favourites and the Favourites page updates live.
-class FavouritesService extends GetxService {
+class FavouritesState {
+  const FavouritesState({required this.items});
+
+  final List<Map<String, dynamic>> items;
+
+  FavouritesState copyWith({List<Map<String, dynamic>>? items}) {
+    return FavouritesState(items: items ?? this.items);
+  }
+}
+
+final favouritesControllerProvider =
+    NotifierProvider<FavouritesController, FavouritesState>(
+      FavouritesController.new,
+    );
+
+class FavouritesController extends Notifier<FavouritesState> {
   static const _kKey = 'favourites_list';
 
-  /// Reactive list of favourite trainer maps.
-  final favourites = <Map<String, dynamic>>[].obs;
-
   @override
-  void onInit() {
-    super.onInit();
-    _load();
+  FavouritesState build() {
+    unawaited(_load());
+    return const FavouritesState(items: []);
   }
 
   // ─── Public API ──────────────────────────────────────────────────────────
 
-  bool isFavourite(String name) => favourites.any((t) => t['name'] == name);
+  bool isFavourite(String name) =>
+      state.items.any((t) => t['name'] == name);
 
   /// Toggle: add if not present, remove if already saved.
   void toggle(Map<String, dynamic> trainer) {
     final name = trainer['name'] as String;
+    final next = [...state.items];
     if (isFavourite(name)) {
-      favourites.removeWhere((t) => t['name'] == name);
+      next.removeWhere((t) => t['name'] == name);
     } else {
-      favourites.add(_normalise(trainer));
+      next.add(_normalise(trainer));
     }
+    state = state.copyWith(items: next);
     _save();
   }
 
@@ -60,12 +77,12 @@ class FavouritesService extends GetxService {
     final raw = prefs.getString(_kKey);
     if (raw != null) {
       final decoded = jsonDecode(raw) as List;
-      favourites.assignAll(decoded.cast<Map<String, dynamic>>());
+      state = state.copyWith(items: decoded.cast<Map<String, dynamic>>());
     }
   }
 
   Future<void> _save() async {
     final prefs = await SharedPreferences.getInstance();
-    prefs.setString(_kKey, jsonEncode(favourites.toList()));
+    prefs.setString(_kKey, jsonEncode(state.items.toList()));
   }
 }

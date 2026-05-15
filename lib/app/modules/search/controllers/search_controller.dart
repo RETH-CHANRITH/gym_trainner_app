@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:get/get.dart';
+import '../../../routes/app_router.dart';
 
 class SearchController extends GetxController {
   SearchController({FirebaseFirestore? firestore})
@@ -256,16 +257,16 @@ class SearchController extends GetxController {
   void openTrainerFromPost(Map<String, dynamic> post) {
     final trainer = findTrainerForPost(post);
     if (trainer != null) {
-      Get.toNamed('/trainer-details', arguments: trainer);
+      AppRouter.push('/trainer-details', extra: trainer);
       return;
     }
 
     final trainerId = (post['trainerId'] ?? '').toString().trim();
     final trainerName = (post['trainerName'] ?? 'Trainer').toString().trim();
 
-    Get.toNamed(
+    AppRouter.push(
       '/trainer-details',
-      arguments: {
+      extra: {
         'id': trainerId,
         'trainerId': trainerId,
         'name': trainerName,

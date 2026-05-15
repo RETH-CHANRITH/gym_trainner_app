@@ -1,24 +1,28 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../controllers/login_controller.dart';
 import '../../../routes/app_pages.dart';
+import '../../../routes/app_router.dart';
 import '../../../../config/glass_ui.dart';
 
-class LoginView extends GetView<LoginController> {
+class LoginView extends ConsumerWidget {
   const LoginView({super.key});
 
   // ─── Design Tokens (matching home_view) ────────────────────────────────────────
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(loginControllerProvider);
+    final controller = ref.read(loginControllerProvider.notifier);
     return Scaffold(
       backgroundColor: kInk,
       extendBodyBehindAppBar: true,
-      appBar: glassAppBar(title: 'Welcome Back', onBack: () => Get.back()),
+      appBar: glassAppBar(title: 'Welcome Back', onBack: () => AppRouter.pop()),
       body: Stack(
         children: [
           Positioned.fill(child: trainerBackground()),
@@ -144,7 +148,7 @@ class LoginView extends GetView<LoginController> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: () => Get.toNamed(Routes.FORGOT_PASSWORD),
+                      onPressed: () => AppRouter.push(Routes.FORGOT_PASSWORD),
                       child: Text(
                         'Forgot password?',
                         style: GoogleFonts.dmSans(
@@ -160,26 +164,24 @@ class LoginView extends GetView<LoginController> {
                   neonButton(
                     label: 'Login',
                     onPressed: controller.login,
-                    child: Obx(
-                      () =>
-                          controller.isLoading.value
-                              ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  color: kInk,
-                                  strokeWidth: 2.5,
-                                ),
-                              )
-                              : Text(
-                                'Login',
-                                style: GoogleFonts.dmSans(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: kInk,
-                                ),
+                    child:
+                        state.isLoading
+                            ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                color: kInk,
+                                strokeWidth: 2.5,
                               ),
-                    ),
+                            )
+                            : Text(
+                              'Login',
+                              style: GoogleFonts.dmSans(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: kInk,
+                              ),
+                            ),
                   ),
                   const SizedBox(height: 22),
 
@@ -226,38 +228,36 @@ class LoginView extends GetView<LoginController> {
                             ),
                           ),
                           onPressed: controller.signInWithGoogle,
-                          child: Obx(
-                            () =>
-                                controller.isGoogleLoading.value
-                                    ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        color: kNeon,
-                                        strokeWidth: 2.5,
-                                      ),
-                                    )
-                                    : Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        SvgPicture.asset(
-                                          'assets/icons/google_logo.svg',
-                                          width: 22,
-                                          height: 22,
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Text(
-                                          'Continue with Google',
-                                          style: GoogleFonts.dmSans(
-                                            color: Colors.white,
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
+                          child:
+                              state.isGoogleLoading
+                                  ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      color: kNeon,
+                                      strokeWidth: 2.5,
                                     ),
-                          ),
+                                  )
+                                  : Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.center,
+                                    children: [
+                                      SvgPicture.asset(
+                                        'assets/icons/google_logo.svg',
+                                        width: 22,
+                                        height: 22,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Text(
+                                        'Continue with Google',
+                                        style: GoogleFonts.dmSans(
+                                          color: Colors.white,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                         ),
                       ),
                     ),
@@ -277,7 +277,7 @@ class LoginView extends GetView<LoginController> {
                           ),
                         ),
                         GestureDetector(
-                          onTap: () => Get.toNamed(Routes.SIGN_UP),
+                          onTap: () => AppRouter.push(Routes.SIGN_UP),
                           child: Text(
                             'Sign Up',
                             style: GoogleFonts.dmSans(

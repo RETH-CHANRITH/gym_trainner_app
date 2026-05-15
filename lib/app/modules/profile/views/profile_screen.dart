@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../../routes/app_router.dart';
 import '../../../../config/glass_ui.dart';
 import '../../../services/user_profile_service.dart';
 
@@ -102,16 +103,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _softTap();
     switch (label) {
       case 'Edit Profile':
-        Get.toNamed('/profile-summary');
+        AppRouter.push('/profile-summary');
         return;
       case 'Subscription':
-        Get.toNamed('/wallet');
+        AppRouter.push('/wallet');
         return;
       case 'Notifications':
-        Get.toNamed('/notifications');
+        AppRouter.push('/notifications');
         return;
       case 'Privacy & Security':
-        Get.toNamed('/settings');
+        AppRouter.push('/settings');
         return;
       case 'Help & Support':
         await _showInfoSheet(
@@ -132,13 +133,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _softTap();
     switch (type) {
       case 'sessions':
-        Get.toNamed('/my-bookings');
+        AppRouter.push('/my-bookings');
         break;
       case 'trainers':
-        Get.toNamed('/favorite');
+        AppRouter.push('/favorite');
         break;
       case 'workout':
-        Get.toNamed('/all-sessions');
+        AppRouter.push('/all-sessions');
         break;
     }
   }
@@ -226,7 +227,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
-          _iconButton(CupertinoIcons.settings, () => Get.toNamed('/settings')),
+          _iconButton(CupertinoIcons.settings, () => AppRouter.push('/settings')),
         ],
       ),
     );
@@ -695,7 +696,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (confirmed != true) return;
     await FirebaseAuth.instance.signOut();
-    Get.offAllNamed('/login');
+    AppRouter.go('/login');
   }
 
   Widget _menuTile(Map<String, dynamic> item, int index) {

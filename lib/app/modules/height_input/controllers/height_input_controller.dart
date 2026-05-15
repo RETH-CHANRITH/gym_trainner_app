@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../routes/app_router.dart';
+import '../../../services/snackbar_service.dart';
 import '../../../services/user_profile_service.dart';
 
 class HeightInputController extends GetxController {
@@ -14,14 +16,14 @@ class HeightInputController extends GetxController {
   void nextStep() {
     if (height.value != null && height.value! > 0) {
       Get.find<UserProfileService>().height.value = height.value!;
-      Get.toNamed('/fitness-goal');
+      AppRouter.push('/fitness-goal');
     } else {
-      Get.snackbar('Error', 'Please enter a valid height');
+      SnackbarService.show('Error', 'Please enter a valid height');
     }
   }
 
   void goBack() {
-    Get.back();
+    AppRouter.pop();
   }
 
   @override

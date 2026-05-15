@@ -1,12 +1,38 @@
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Singleton service that holds the user's bookings as reactive lists.
 /// Both [HomeController] and [MyBookingsController] read from here so
 /// any mutation (cancel, add) is instantly reflected on every screen.
-class BookingsService extends GetxService {
-  // ─── Upcoming bookings ────────────────────────────────────────────────────
-  final upcomingBookings =
-      <Map<String, dynamic>>[
+class BookingsState {
+  const BookingsState({
+    required this.upcomingBookings,
+    required this.pastBookings,
+  });
+
+  final List<Map<String, dynamic>> upcomingBookings;
+  final List<Map<String, dynamic>> pastBookings;
+
+  BookingsState copyWith({
+    List<Map<String, dynamic>>? upcomingBookings,
+    List<Map<String, dynamic>>? pastBookings,
+  }) {
+    return BookingsState(
+      upcomingBookings: upcomingBookings ?? this.upcomingBookings,
+      pastBookings: pastBookings ?? this.pastBookings,
+    );
+  }
+}
+
+final bookingsControllerProvider =
+    NotifierProvider<BookingsController, BookingsState>(
+      BookingsController.new,
+    );
+
+class BookingsController extends Notifier<BookingsState> {
+  @override
+  BookingsState build() {
+    return BookingsState(
+      upcomingBookings: [
         {
           'trainer': 'Alex Carter',
           'specialty': 'Strength & HIIT',
@@ -40,11 +66,8 @@ class BookingsService extends GetxService {
           'price': 40,
           'paid': false,
         },
-      ].obs;
-
-  // ─── Past bookings ────────────────────────────────────────────────────────
-  final pastBookings =
-      <Map<String, dynamic>>[
+      ],
+      pastBookings: [
         {
           'trainer': 'Sam Rivera',
           'specialty': 'Cardio & Boxing',
@@ -63,32 +86,42 @@ class BookingsService extends GetxService {
           'status': 'cancelled',
           'portrait': 13,
         },
-      ].obs;
+      ],
+    );
+  }
 
   // ─── Actions ──────────────────────────────────────────────────────────────
 
   /// Cancels an upcoming booking by index: moves it to [pastBookings]
   /// with status 'cancelled'. Both screens update immediately.
   void cancelBooking(int index) {
-    if (index < 0 || index >= upcomingBookings.length) return;
-    final cancelled = Map<String, dynamic>.from(upcomingBookings[index])
+    if (index < 0 || index >= state.upcomingBookings.length) return;
+    final cancelled = Map<String, dynamic>.from(state.upcomingBookings[index])
       ..['status'] = 'cancelled';
-    upcomingBookings.removeAt(index);
-    pastBookings.insert(0, cancelled);
+    final nextUpcoming = [...state.upcomingBookings]..removeAt(index);
+    final nextPast = [cancelled, ...state.pastBookings];
+    state = state.copyWith(
+      upcomingBookings: nextUpcoming,
+      pastBookings: nextPast,
+    );
   }
 
   /// Marks an upcoming booking as paid by index.
   void markPaid(int index) {
-    if (index < 0 || index >= upcomingBookings.length) return;
-    final updated = Map<String, dynamic>.from(upcomingBookings[index])
+    if (index < 0 || index >= state.upcomingBookings.length) return;
+    final updated = Map<String, dynamic>.from(state.upcomingBookings[index])
       ..['paid'] = true;
-    upcomingBookings[index] = updated;
+    final nextUpcoming = [...state.upcomingBookings];
+    nextUpcoming[index] = updated;
+    state = state.copyWith(upcomingBookings: nextUpcoming);
   }
 
   /// Adds a new upcoming booking (e.g. after booking flow completes).
   /// New entries are inserted at top so users instantly see latest booking.
   void addBooking(Map<String, dynamic> booking) {
-    upcomingBookings.insert(0, booking);
+    state = state.copyWith(
+      upcomingBookings: [booking, ...state.upcomingBookings],
+    );
   }
 
   /// Returns true when another upcoming booking already exists for the
@@ -98,7 +131,7 @@ class BookingsService extends GetxService {
     required String date,
     required String time,
   }) {
-    return upcomingBookings.any(
+    return state.upcomingBookings.any(
       (b) => b['trainer'] == trainer && b['date'] == date && b['time'] == time,
     );
   }

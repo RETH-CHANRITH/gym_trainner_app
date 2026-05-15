@@ -235,7 +235,7 @@ class _DayAvailabilityCardState extends State<_DayAvailabilityCard> {
                         child: Switch(
                           value: widget.isActive.value,
                           onChanged: (_) => widget.onToggle(),
-                          activeThumbColor: kNeon,
+                          activeColor: kNeon,
                           inactiveTrackColor: kMuted.withValues(alpha: 0.3),
                         ),
                       ),
@@ -257,7 +257,7 @@ class _DayAvailabilityCardState extends State<_DayAvailabilityCard> {
                               children: [
                                 Container(
                                   height: 0.5,
-                                  color: Colors.white.withOpacity(0.1),
+                                  color: Colors.white.withValues(alpha: 0.1),
                                   margin: const EdgeInsets.only(bottom: 3),
                                 ),
                                 Row(

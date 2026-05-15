@@ -1,38 +1,79 @@
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../routes/app_router.dart';
+import '../../../services/snackbar_service.dart';
 import '../../../services/bookings_service.dart';
 
-class BookSessionController extends GetxController {
-  var selectedDate = Rx<DateTime?>(null);
-  var selectedSlot = RxString('');
-  var selectedType = RxString('1-on-1');
-  var trainerName = 'Alex Carter'.obs;
-  var specialty = 'Strength & HIIT'.obs;
-  var portrait = RxnInt();
-  var price = 65.obs;
-  var isSubmitting = false.obs;
+class BookSessionState {
+  const BookSessionState({
+    this.selectedDate,
+    this.selectedSlot = '',
+    this.selectedType = '1-on-1',
+    this.trainerName = 'Alex Carter',
+    this.specialty = 'Strength & HIIT',
+    this.portrait,
+    this.price = 65,
+    this.isSubmitting = false,
+  });
 
+  final DateTime? selectedDate;
+  final String selectedSlot;
+  final String selectedType;
+  final String trainerName;
+  final String specialty;
+  final int? portrait;
+  final int price;
+  final bool isSubmitting;
+
+  BookSessionState copyWith({
+    DateTime? selectedDate,
+    String? selectedSlot,
+    String? selectedType,
+    String? trainerName,
+    String? specialty,
+    int? portrait,
+    int? price,
+    bool? isSubmitting,
+  }) {
+    return BookSessionState(
+      selectedDate: selectedDate ?? this.selectedDate,
+      selectedSlot: selectedSlot ?? this.selectedSlot,
+      selectedType: selectedType ?? this.selectedType,
+      trainerName: trainerName ?? this.trainerName,
+      specialty: specialty ?? this.specialty,
+      portrait: portrait ?? this.portrait,
+      price: price ?? this.price,
+      isSubmitting: isSubmitting ?? this.isSubmitting,
+    );
+  }
+}
+
+final bookSessionControllerProvider =
+    AutoDisposeNotifierProvider<BookSessionController, BookSessionState>(
+      BookSessionController.new,
+    );
+
+class BookSessionController extends AutoDisposeNotifier<BookSessionState> {
   final List<String> sessionTypes = ['1-on-1', 'Group', 'Online'];
 
-  BookingsService get _bookings => Get.find<BookingsService>();
-
   @override
-  void onInit() {
-    super.onInit();
-    final args = Get.arguments;
+  BookSessionState build() {
+    final args = AppRouter.currentExtra;
     if (args is Map<String, dynamic>) {
-      trainerName.value = args['name'] as String? ?? trainerName.value;
-      specialty.value = args['specialty'] as String? ?? specialty.value;
-      portrait.value = args['portrait'] as int?;
-      price.value = (args['price'] as int?) ?? price.value;
-      final initialType = args['type'] as String?;
-      if (initialType != null && sessionTypes.contains(initialType)) {
-        selectedType.value = initialType;
-      }
-      final initialTime = args['time'] as String?;
-      if (initialTime != null) {
-        selectedSlot.value = initialTime;
-      }
+      return BookSessionState(
+        trainerName: args['name'] as String? ?? 'Alex Carter',
+        specialty: args['specialty'] as String? ?? 'Strength & HIIT',
+        portrait: args['portrait'] as int?,
+        price: (args['price'] as int?) ?? 65,
+        selectedType:
+            args['type'] is String && sessionTypes.contains(args['type'])
+                ? args['type'] as String
+                : '1-on-1',
+        selectedSlot: args['time'] as String? ?? '',
+      );
     }
+
+    return const BookSessionState();
   }
 
   final List<Map<String, dynamic>> morningSlots = [
@@ -56,14 +97,19 @@ class BookSessionController extends GetxController {
     {'time': '08:00 PM', 'available': true},
   ];
 
-  void pickDate(DateTime date) => selectedDate.value = date;
+  void pickDate(DateTime date) => state = state.copyWith(selectedDate: date);
+
   void pickQuickDate(int daysFromNow) =>
-      selectedDate.value = DateTime.now().add(Duration(days: daysFromNow));
-  void pickSlot(String slot) => selectedSlot.value = slot;
-  void pickType(String type) => selectedType.value = type;
+      state = state.copyWith(
+        selectedDate: DateTime.now().add(Duration(days: daysFromNow)),
+      );
+
+  void pickSlot(String slot) => state = state.copyWith(selectedSlot: slot);
+
+  void pickType(String type) => state = state.copyWith(selectedType: type);
 
   bool get canConfirm =>
-      selectedDate.value != null && selectedSlot.value.isNotEmpty;
+      state.selectedDate != null && state.selectedSlot.isNotEmpty;
 
   String _formatBookingDate(DateTime date) {
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -88,51 +134,50 @@ class BookSessionController extends GetxController {
   }
 
   void confirmBooking() {
-    if (isSubmitting.value) return;
-    if (selectedDate.value == null || selectedSlot.value.isEmpty) {
-      Get.snackbar(
+    if (state.isSubmitting) return;
+    if (state.selectedDate == null || state.selectedSlot.isEmpty) {
+      SnackbarService.show(
         'Incomplete',
         'Please select a date and time slot',
-        snackPosition: SnackPosition.BOTTOM,
       );
       return;
     }
 
-    final formattedDate = _formatBookingDate(selectedDate.value!);
-    final hasConflict = _bookings.hasUpcomingConflict(
-      trainer: trainerName.value,
+    final formattedDate = _formatBookingDate(state.selectedDate!);
+    final hasConflict = ref
+        .read(bookingsControllerProvider.notifier)
+        .hasUpcomingConflict(
+      trainer: state.trainerName,
       date: formattedDate,
-      time: selectedSlot.value,
+      time: state.selectedSlot,
     );
     if (hasConflict) {
-      Get.snackbar(
+      SnackbarService.show(
         'Already Booked',
         'You already have this session in upcoming bookings.',
-        snackPosition: SnackPosition.BOTTOM,
       );
       return;
     }
 
-    isSubmitting.value = true;
+    state = state.copyWith(isSubmitting: true);
 
-    _bookings.addBooking({
-      'trainer': trainerName.value,
-      'specialty': specialty.value,
+    ref.read(bookingsControllerProvider.notifier).addBooking({
+      'trainer': state.trainerName,
+      'specialty': state.specialty,
       'date': formattedDate,
-      'time': selectedSlot.value,
-      'type': selectedType.value,
+      'time': state.selectedSlot,
+      'type': state.selectedType,
       'status': 'pending',
-      'portrait': portrait.value,
-      'price': price.value,
+      'portrait': state.portrait,
+      'price': state.price,
       'paid': false,
     });
 
-    Get.snackbar(
+    SnackbarService.show(
       'Booking Confirmed',
-      '${trainerName.value} has been added to your upcoming bookings.',
-      snackPosition: SnackPosition.BOTTOM,
+      '${state.trainerName} has been added to your upcoming bookings.',
     );
-    isSubmitting.value = false;
-    Get.offNamed('/my-bookings', arguments: {'tab': 0});
+    state = state.copyWith(isSubmitting: false);
+    AppRouter.go('/my-bookings', extra: {'tab': 0});
   }
 }

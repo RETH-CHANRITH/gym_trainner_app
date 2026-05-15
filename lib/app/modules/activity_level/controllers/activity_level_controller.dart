@@ -1,4 +1,6 @@
 import 'package:get/get.dart';
+import '../../../routes/app_router.dart';
+import '../../../services/snackbar_service.dart';
 import '../../../services/user_profile_service.dart';
 
 class ActivityLevelController extends GetxController {
@@ -40,13 +42,13 @@ class ActivityLevelController extends GetxController {
               )['label']
               as String;
       Get.find<UserProfileService>().activityLevel.value = label;
-      Get.toNamed('/fitness-level');
+      AppRouter.push('/fitness-level');
     } else {
-      Get.snackbar('Error', 'Please select your activity level');
+      SnackbarService.show('Error', 'Please select your activity level');
     }
   }
 
   void goBack() {
-    Get.back();
+    AppRouter.pop();
   }
 }

@@ -4,11 +4,12 @@ import 'package:firebase_auth/firebase_auth.dart' as fa;
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'snackbar_service.dart';
 
 class UserProfileService extends GetxService {
   final _auth = fa.FirebaseAuth.instance;
   final _picker = ImagePicker();
-  final _supabase = Supabase.instance.client;
+  SupabaseClient? _supabase;
   StreamSubscription<fa.User?>? _authSub;
 
   final name = 'User'.obs;
@@ -83,7 +84,19 @@ class UserProfileService extends GetxService {
   Future<bool> pickAndUploadProfilePhoto() async {
     final current = _auth.currentUser;
     if (current == null) {
-      Get.snackbar('Login required', 'Please login first to update photo.');
+      SnackbarService.show(
+        'Login required',
+        'Please login first to update photo.',
+      );
+      return false;
+    }
+
+    final client = _getSupabaseClient();
+    if (client == null) {
+      SnackbarService.show(
+        'Storage unavailable',
+        'Supabase is not initialized for image uploads.',
+      );
       return false;
     }
 
@@ -106,7 +119,7 @@ class UserProfileService extends GetxService {
       final path =
           'profiles/${current.uid}_${DateTime.now().millisecondsSinceEpoch}.$safeExt';
 
-      await _supabase.storage
+      await client.storage
           .from('images')
           .uploadBinary(
             path,
@@ -117,13 +130,13 @@ class UserProfileService extends GetxService {
             ),
           );
 
-      final publicUrl = _supabase.storage.from('images').getPublicUrl(path);
+      final publicUrl = client.storage.from('images').getPublicUrl(path);
       await current.updatePhotoURL(publicUrl);
       photoUrl.value = publicUrl;
-      Get.snackbar('Updated', 'Profile image updated successfully.');
+      SnackbarService.show('Updated', 'Profile image updated successfully.');
       return true;
     } catch (_) {
-      Get.snackbar('Upload failed', 'Could not upload profile image.');
+      SnackbarService.show('Upload failed', 'Could not upload profile image.');
       return false;
     } finally {
       isUploadingPhoto.value = false;
@@ -142,6 +155,16 @@ class UserProfileService extends GetxService {
       case 'jpg':
       default:
         return 'image/jpeg';
+    }
+  }
+
+  SupabaseClient? _getSupabaseClient() {
+    if (_supabase != null) return _supabase;
+    try {
+      _supabase = Supabase.instance.client;
+      return _supabase;
+    } catch (_) {
+      return null;
     }
   }
 

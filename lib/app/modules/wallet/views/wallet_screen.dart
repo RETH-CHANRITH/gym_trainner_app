@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
+import '../../../routes/app_router.dart';
 import '../../../../config/glass_ui.dart';
 import '../controllers/wallet_controller.dart';
 
@@ -56,7 +57,7 @@ class WalletScreen extends GetView<WalletController> {
         children: [
           // ← Back arrow
           GestureDetector(
-            onTap: () => Get.back(),
+            onTap: () => AppRouter.pop(),
             child: Container(
               width: 40,
               height: 40,
@@ -93,7 +94,7 @@ class WalletScreen extends GetView<WalletController> {
             ),
           ),
           GestureDetector(
-            onTap: () => Get.toNamed('/notifications'),
+            onTap: () => AppRouter.push('/notifications'),
             child: Container(
               width: 44,
               height: 44,
@@ -245,7 +246,7 @@ class WalletScreen extends GetView<WalletController> {
         'label': 'History',
         'icon': CupertinoIcons.time,
         'color': coral,
-        'onTap': () => Get.toNamed('/tx-history'),
+        'onTap': () => AppRouter.push('/tx-history'),
       },
     ];
     return Padding(
@@ -326,9 +327,9 @@ class WalletScreen extends GetView<WalletController> {
               ),
               GestureDetector(
                 onTap:
-                    () => Get.toNamed(
+                    () => AppRouter.push(
                       '/tx-history',
-                      arguments: {'filter': 'wallet'},
+                      extra: {'filter': 'wallet'},
                     ),
                 child: Text(
                   'See all',
@@ -456,7 +457,7 @@ class WalletScreen extends GetView<WalletController> {
                       .map(
                         (amt) => GestureDetector(
                           onTap: () {
-                            Get.back();
+                            AppRouter.pop();
                             controller.addFunds(amt.toDouble());
                           },
                           child: Container(
@@ -540,7 +541,7 @@ class WalletScreen extends GetView<WalletController> {
                       .map(
                         (amt) => GestureDetector(
                           onTap: () {
-                            Get.back();
+                            AppRouter.pop();
                             controller.withdraw(amt.toDouble());
                           },
                           child: Container(

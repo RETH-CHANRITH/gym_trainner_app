@@ -1,5 +1,7 @@
 import 'package:get/get.dart';
 import '../../../routes/app_pages.dart';
+import '../../../routes/app_router.dart';
+import '../../../services/snackbar_service.dart';
 import '../../../services/user_profile_service.dart';
 
 class ProfileSummaryController extends GetxController {
@@ -51,7 +53,10 @@ class ProfileSummaryController extends GetxController {
         age == null ||
         weight == null ||
         height == null) {
-      Get.snackbar('Invalid Input', 'Please fill all fields correctly.');
+      SnackbarService.show(
+        'Invalid Input',
+        'Please fill all fields correctly.',
+      );
       return false;
     }
 
@@ -66,17 +71,17 @@ class ProfileSummaryController extends GetxController {
       selectedFitness: selectedFitness,
     );
 
-    Get.snackbar('Saved', 'Your profile has been updated.');
+    SnackbarService.show('Saved', 'Your profile has been updated.');
     return true;
   }
 
   void completeProfile() {
     // Navigate to profile screen and clear previous routes
-    Get.offAllNamed(Routes.PROFILE);
+    AppRouter.go(Routes.PROFILE);
   }
 
   void goBack() {
-    Get.back();
+    AppRouter.pop();
   }
 
   @override

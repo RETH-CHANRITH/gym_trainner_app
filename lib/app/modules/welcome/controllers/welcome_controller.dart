@@ -1,23 +1,24 @@
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class WelcomeController extends GetxController {
-  @override
-  void onInit() {
-    super.onInit();
-  }
+import '../../../routes/app_router.dart';
 
-  @override
-  void onReady() {
-    super.onReady();
-  }
+class WelcomeState {
+  const WelcomeState();
+}
 
+final welcomeControllerProvider =
+    AutoDisposeNotifierProvider<WelcomeController, WelcomeState>(
+      WelcomeController.new,
+    );
+
+class WelcomeController extends AutoDisposeNotifier<WelcomeState> {
   @override
-  void onClose() {
-    super.onClose();
+  WelcomeState build() {
+    return const WelcomeState();
   }
 
   void goToGetStarted() {
     // Navigate to Get Started screen
-    Get.toNamed('/get-started');
+    AppRouter.push('/get-started');
   }
 }

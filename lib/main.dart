@@ -1,60 +1,16 @@
-import 'package:firebase_core/firebase_core.dart';
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'app/routes/app_pages.dart';
-import 'app/services/bookings_service.dart';
-import 'app/services/favourites_service.dart';
-import 'app/services/user_profile_service.dart';
-import 'app/services/user_role_service.dart';
-import 'app/services/user_support_service.dart';
+import 'app/routes/app_router.dart';
+import 'app/providers/app_providers.dart';
+import 'app/services/snackbar_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // Initialize Firebase with error handling and retry for iOS
-  bool firebaseInitialized = false;
-  int retryCount = 0;
-  while (!firebaseInitialized && retryCount < 3) {
-    try {
-      await Firebase.initializeApp();
-      firebaseInitialized = true;
-      debugPrint('✅ Firebase initialized successfully');
-    } catch (e) {
-      retryCount++;
-      debugPrint('⚠️ Firebase init attempt $retryCount failed: $e');
-      if (retryCount < 3) {
-        await Future.delayed(const Duration(milliseconds: 500));
-      }
-    }
-  }
-
-  if (!firebaseInitialized) {
-    debugPrint('❌ Firebase initialization failed after 3 attempts');
-  }
-
-  try {
-    await Supabase.initialize(
-      url: 'https://wrnimhuovvyhysiufffd.supabase.co',
-      anonKey:
-          'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndybmltaHVvdnZ5aHlzaXVmZmZkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMzNjQ5MDAsImV4cCI6MjA4ODk0MDkwMH0.e475CUbWI2J6avGJWQsm2oG6QhRLXCRL5eHXbbQD_DU',
-    );
-    debugPrint('✅ Supabase initialized successfully');
-  } catch (e) {
-    debugPrint('⚠️ Supabase initialization error: $e');
-  }
-
-  // Register global services - create immediately so they're available
-  Get.put<UserSupportService>(UserSupportService());
-  Get.put<UserRoleService>(UserRoleService());
-
-  // These can initialize asynchronously in background
-  Get.putAsync<BookingsService>(() async => BookingsService());
-  Get.putAsync<FavouritesService>(() async => FavouritesService());
-  Get.putAsync<UserProfileService>(() async => UserProfileService().init());
 
   // Set preferred orientations
   SystemChrome.setPreferredOrientations([
@@ -72,10 +28,41 @@ void main() async {
     ),
   );
 
-  runApp(
-    GetMaterialApp(
+  // Global runtime error handler: print to console and show visible error screen
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.dumpErrorToConsole(details);
+  };
+
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Center(
+        child: Padding(
+          padding: EdgeInsets.all(16.0),
+          child: Text(
+            'Runtime Error:\n${details.exceptionAsString()}',
+            style: const TextStyle(color: Colors.red, fontSize: 14),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
+    );
+  };
+
+  final container = ProviderContainer();
+  unawaited(container.read(appBootstrapProvider).run());
+  runApp(UncontrolledProviderScope(container: container, child: GymTrainerApp()));
+}
+
+class GymTrainerApp extends StatelessWidget {
+  const GymTrainerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp.router(
       title: 'Gym Trainer',
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: SnackbarService.messengerKey,
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
@@ -87,9 +74,7 @@ void main() async {
           surface: Color(0xFF1E1C26),
         ),
       ),
-      defaultTransition: Transition.cupertino,
-      initialRoute: AppPages.INITIAL,
-      getPages: AppPages.routes,
-    ),
-  );
+      routerConfig: AppRouter.router,
+    );
+  }
 }

@@ -1,9 +1,12 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import '../controllers/onboarding_controller.dart';
-import '../../../../config/glass_ui.dart' show liquidBackground, GlowOrb, kNeon, kSky, kLilac, kPink, kInk, kMuted;
+import '../../../../config/glass_ui.dart'
+  show liquidBackground, GlowOrb, kNeon, kSky, kLilac, kPink, kInk, kMuted;
 
 // ── Local tokens ─────────────────────────────────────────────────────────────
 const _ink = kInk;
@@ -55,11 +58,13 @@ final _pages = [
 ];
 
 // ── Root view ─────────────────────────────────────────────────────────────────
-class OnboardingView extends GetView<OnboardingController> {
+class OnboardingView extends ConsumerWidget {
   const OnboardingView({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(onboardingControllerProvider);
+    final controller = ref.read(onboardingControllerProvider.notifier);
     return Scaffold(
       backgroundColor: _ink,
       body: Stack(
@@ -72,7 +77,13 @@ class OnboardingView extends GetView<OnboardingController> {
             controller: controller.pageController,
             itemCount: _pages.length,
             onPageChanged: controller.onPageChanged,
-            itemBuilder: (_, i) => _OnboardingPage(page: _pages[i], index: i),
+            itemBuilder:
+                (_, i) => _OnboardingPage(
+                  page: _pages[i],
+                  index: i,
+                  currentPage: state.currentPage,
+                  controller: controller,
+                ),
           ),
         ],
       ),
@@ -84,22 +95,27 @@ class OnboardingView extends GetView<OnboardingController> {
 class _OnboardingPage extends StatefulWidget {
   final _PageData page;
   final int index;
-  const _OnboardingPage({required this.page, required this.index});
+  final int currentPage;
+  final OnboardingController controller;
+  const _OnboardingPage({
+    required this.page,
+    required this.index,
+    required this.currentPage,
+    required this.controller,
+  });
 
   @override
   State<_OnboardingPage> createState() => _OnboardingPageState();
 }
 
 class _OnboardingPageState extends State<_OnboardingPage>
-    with TickerProviderStateMixin {
+  with TickerProviderStateMixin {
   late final AnimationController _floatCtrl;
   late final AnimationController _shimmerCtrl;
   late final AnimationController _spinCtrl;
   late final Animation<double> _chip1;
   late final Animation<double> _chip2;
   late final Animation<double> _shimmer;
-
-  OnboardingController get ctrl => Get.find<OnboardingController>();
 
   @override
   void initState() {
@@ -332,42 +348,44 @@ class _OnboardingPageState extends State<_OnboardingPage>
                 const SizedBox(height: 24),
 
                 // Dot indicators + step counter row
-                Obx(() {
-                  final cur = ctrl.currentPage.value;
-                  return Row(
-                    children: [
-                      // Dots
-                      Row(
-                        children: List.generate(
-                          _pages.length,
-                          (i) => AnimatedContainer(
-                            duration: const Duration(milliseconds: 300),
-                            margin: const EdgeInsets.only(right: 6),
-                            width: i == cur ? 24 : 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              color:
-                                  i == cur
-                                      ? _pages[cur].accent
-                                      : Colors.white.withOpacity(0.15),
-                              borderRadius: BorderRadius.circular(4),
+                Builder(
+                  builder: (_) {
+                    final cur = widget.currentPage;
+                    return Row(
+                      children: [
+                        // Dots
+                        Row(
+                          children: List.generate(
+                            _pages.length,
+                            (i) => AnimatedContainer(
+                              duration: const Duration(milliseconds: 300),
+                              margin: const EdgeInsets.only(right: 6),
+                              width: i == cur ? 24 : 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color:
+                                    i == cur
+                                        ? _pages[cur].accent
+                                        : Colors.white.withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      const Spacer(),
-                      // Step counter
-                      Text(
-                        '${_pages[cur].step} / 03',
-                        style: GoogleFonts.bebasNeue(
-                          fontSize: 14,
-                          color: _muted,
-                          letterSpacing: 2,
+                        const Spacer(),
+                        // Step counter
+                        Text(
+                          '${_pages[cur].step} / 03',
+                          style: GoogleFonts.bebasNeue(
+                            fontSize: 14,
+                            color: _muted,
+                            letterSpacing: 2,
+                          ),
                         ),
-                      ),
-                    ],
-                  );
-                }),
+                      ],
+                    );
+                  },
+                ),
 
                 const SizedBox(height: 16),
 
@@ -390,7 +408,7 @@ class _OnboardingPageState extends State<_OnboardingPage>
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: ElevatedButton(
-                          onPressed: ctrl.nextPage,
+                          onPressed: widget.controller.nextPage,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.transparent,
                             shadowColor: Colors.transparent,
@@ -452,10 +470,10 @@ class _OnboardingPageState extends State<_OnboardingPage>
         Positioned(
           top: 52,
           right: 24,
-          child: Obx(
-            () => ctrl.currentPage.value < _pages.length - 1
-                ? GestureDetector(
-                    onTap: ctrl.skip,
+          child:
+              widget.currentPage < _pages.length - 1
+                  ? GestureDetector(
+                    onTap: widget.controller.skip,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -479,8 +497,7 @@ class _OnboardingPageState extends State<_OnboardingPage>
                       ),
                     ),
                   )
-                : const SizedBox(),
-          ),
+                  : const SizedBox(),
         ),
       ],
     );

@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import '../../../routes/app_router.dart';
 
 class NotificationPermissionController extends GetxController {
   var notificationEnabled = Rx<bool>(false);
@@ -8,10 +9,10 @@ class NotificationPermissionController extends GetxController {
   }
 
   void nextStep() {
-    Get.toNamed('/profile-summary');
+    AppRouter.push('/profile-summary');
   }
 
   void goBack() {
-    Get.back();
+    AppRouter.pop();
   }
 }

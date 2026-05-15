@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
+import '../../../routes/app_router.dart';
 import '../../../../config/glass_ui.dart';
 import '../controllers/wallet_controller.dart';
 
@@ -19,7 +20,7 @@ class TransactionHistoryScreen extends GetView<WalletController> {
   /// true  → show only deposits & withdrawals (from "See all" on wallet screen)
   /// false → show trainer payment breakdown + all transactions (from "History" button)
   bool get _walletOnly {
-    final args = Get.arguments;
+    final args = AppRouter.currentExtra;
     return args is Map && args['filter'] == 'wallet';
   }
 
@@ -60,7 +61,7 @@ class TransactionHistoryScreen extends GetView<WalletController> {
       child: Row(
         children: [
           GestureDetector(
-            onTap: () => Get.back(),
+            onTap: () => AppRouter.pop(),
             child: Container(
               width: 40,
               height: 40,

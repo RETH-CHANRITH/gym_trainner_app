@@ -1,4 +1,6 @@
 import 'package:get/get.dart';
+import '../../../routes/app_router.dart';
+import '../../../services/snackbar_service.dart';
 import '../../../services/user_profile_service.dart';
 
 class GenderSelectionController extends GetxController {
@@ -11,13 +13,13 @@ class GenderSelectionController extends GetxController {
   void nextStep() {
     if (selectedGender.value != null) {
       Get.find<UserProfileService>().gender.value = selectedGender.value!;
-      Get.toNamed('/age-input');
+      AppRouter.push('/age-input');
     } else {
-      Get.snackbar('Error', 'Please select your gender');
+      SnackbarService.show('Error', 'Please select your gender');
     }
   }
 
   void goBack() {
-    Get.back();
+    AppRouter.pop();
   }
 }

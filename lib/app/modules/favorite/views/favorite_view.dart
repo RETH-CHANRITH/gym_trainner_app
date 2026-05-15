@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../config/glass_ui.dart';
 import '../../my_bookings/controllers/my_bookings_controller.dart';
 import '../../wallet/controllers/wallet_controller.dart';
+import '../../../services/bookings_service.dart';
 import '../../../services/favourites_service.dart';
 
 const Color ink = Color(0xFF0A0A0F);
@@ -18,34 +20,21 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class FavouriteView extends StatefulWidget {
+class FavouriteView extends ConsumerStatefulWidget {
   const FavouriteView({super.key});
   @override
-  State<FavouriteView> createState() => _FavouriteViewState();
+  ConsumerState<FavouriteView> createState() => _FavouriteViewState();
 }
 
-class _FavouriteViewState extends State<FavouriteView> {
+class _FavouriteViewState extends ConsumerState<FavouriteView> {
   int _mainTab = 0; // 0 = Favourites, 1 = My Bookings
   int _bookingTab = 0; // 0 = Upcoming,   1 = Past
 
-  late final MyBookingsController _bookingsCtrl;
-  late final FavouritesService _favSvc;
-
-  @override
-  void initState() {
-    super.initState();
-    _favSvc = Get.find<FavouritesService>();
-    if (!Get.isRegistered<WalletController>()) {
-      Get.put<WalletController>(WalletController(), permanent: false);
-    }
-    if (!Get.isRegistered<MyBookingsController>()) {
-      Get.put<MyBookingsController>(MyBookingsController(), permanent: false);
-    }
-    _bookingsCtrl = Get.find<MyBookingsController>();
-  }
-
   @override
   Widget build(BuildContext context) {
+    final favState = ref.watch(favouritesControllerProvider);
+    final bookings = ref.watch(bookingsControllerProvider);
+    final bookingsCtrl = ref.read(myBookingsControllerProvider.notifier);
     return Scaffold(
       backgroundColor: ink,
       body: Stack(
@@ -55,15 +44,15 @@ class _FavouriteViewState extends State<FavouriteView> {
             bottom: false,
             child: Column(
               children: [
-                _buildHeader(),
+                _buildHeader(favState),
                 const SizedBox(height: 24),
                 _buildMainTabs(),
                 const SizedBox(height: 20),
                 Expanded(
                   child:
-                      _mainTab == 0
-                          ? _buildFavouritesList()
-                          : _buildBookingsSection(),
+                        _mainTab == 0
+                          ? _buildFavouritesList(favState)
+                          : _buildBookingsSection(bookings, bookingsCtrl),
                 ),
               ],
             ),
@@ -73,7 +62,7 @@ class _FavouriteViewState extends State<FavouriteView> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(FavouritesState favState) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
       child: Row(
@@ -111,11 +100,9 @@ class _FavouriteViewState extends State<FavouriteView> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Obx(
-                  () => Text(
-                    '${_favSvc.favourites.length} trainer${_favSvc.favourites.length == 1 ? '' : 's'} saved',
-                    style: TextStyle(color: muted, fontSize: 13),
-                  ),
+                Text(
+                  '${favState.items.length} trainer${favState.items.length == 1 ? '' : 's'} saved',
+                  style: TextStyle(color: muted, fontSize: 13),
                 ),
               ],
             ),
@@ -167,62 +154,65 @@ class _FavouriteViewState extends State<FavouriteView> {
   }
 
   // ─── Favourites tab ──────────────────────────────────────────────────────
-  Widget _buildFavouritesList() {
-    return Obx(() {
-      final list = _favSvc.favourites;
-      if (list.isEmpty) {
-        return Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: card,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: stroke),
-                ),
-                child: Icon(CupertinoIcons.heart, color: muted, size: 36),
+  Widget _buildFavouritesList(FavouritesState favState) {
+    final list = favState.items;
+    if (list.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: card,
+                shape: BoxShape.circle,
+                border: Border.all(color: stroke),
               ),
-              const SizedBox(height: 20),
-              const Text(
-                'No favourites yet',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
+              child: Icon(CupertinoIcons.heart, color: muted, size: 36),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'No favourites yet',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
               ),
-              const SizedBox(height: 8),
-              Text(
-                'Heart a trainer from Search or Home',
-                style: TextStyle(color: muted, fontSize: 14),
-              ),
-            ],
-          ),
-        );
-      }
-      return ListView.builder(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
-        itemCount: list.length,
-        itemBuilder: (context, index) => _buildTrainerCard(list[index], index),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Heart a trainer from Search or Home',
+              style: TextStyle(color: muted, fontSize: 14),
+            ),
+          ],
+        ),
       );
-    });
+    }
+    return ListView.builder(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+      itemCount: list.length,
+      itemBuilder: (context, index) => _buildTrainerCard(list[index], index),
+    );
   }
 
   // ─── My Bookings tab ────────────────────────────────────────────────────
-  Widget _buildBookingsSection() {
+  Widget _buildBookingsSection(
+    BookingsState bookings,
+    MyBookingsController bookingsCtrl,
+  ) {
     return Column(
       children: [
         _buildBookingSubTabs(),
         const SizedBox(height: 12),
         Expanded(
-          child: GetX<MyBookingsController>(
-            builder: (ctrl) {
+          child: Builder(
+            builder: (_) {
               final list =
-                  _bookingTab == 0 ? ctrl.upcomingBookings : ctrl.pastBookings;
+                  _bookingTab == 0
+                      ? bookings.upcomingBookings
+                      : bookings.pastBookings;
               if (list.isEmpty) {
                 return Center(
                   child: Column(
@@ -245,7 +235,8 @@ class _FavouriteViewState extends State<FavouriteView> {
               return ListView.builder(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
                 itemCount: list.length,
-                itemBuilder: (_, i) => _buildBookingCard(list[i], i),
+                itemBuilder:
+                    (_, i) => _buildBookingCard(list[i], i, bookingsCtrl),
               );
             },
           ),
@@ -298,6 +289,7 @@ class _FavouriteViewState extends State<FavouriteView> {
     BuildContext context,
     Map<String, dynamic> b,
     int index,
+    MyBookingsController bookingsCtrl,
   ) {
     final status = b['status'] as String;
     final Color statusColor =
@@ -479,7 +471,7 @@ class _FavouriteViewState extends State<FavouriteView> {
                             onPressed: () {
                               HapticFeedback.selectionClick();
                               Navigator.pop(context);
-                              _bookingsCtrl.cancelBooking(index);
+                              bookingsCtrl.cancelBooking(index);
                             },
                             style: OutlinedButton.styleFrom(
                               foregroundColor: coral,
@@ -535,7 +527,7 @@ class _FavouriteViewState extends State<FavouriteView> {
                                     onPressed: () {
                                       HapticFeedback.selectionClick();
                                       Navigator.pop(context);
-                                      _bookingsCtrl.payForSession(index);
+                                      bookingsCtrl.payForSession(index);
                                     },
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: neon,
@@ -627,7 +619,11 @@ class _FavouriteViewState extends State<FavouriteView> {
     );
   }
 
-  Widget _buildBookingCard(Map<String, dynamic> b, int index) {
+  Widget _buildBookingCard(
+    Map<String, dynamic> b,
+    int index,
+    MyBookingsController bookingsCtrl,
+  ) {
     final status = b['status'] as String;
     final Color statusColor =
         status == 'confirmed'
@@ -639,7 +635,7 @@ class _FavouriteViewState extends State<FavouriteView> {
             : coral;
 
     return GestureDetector(
-      onTap: () => _showBookingDetail(context, b, index),
+      onTap: () => _showBookingDetail(context, b, index, bookingsCtrl),
       child: Container(
         margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(16),

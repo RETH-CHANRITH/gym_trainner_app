@@ -1,21 +1,49 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../providers/app_providers.dart';
 import '../../../routes/app_pages.dart';
-import '../../../services/user_role_service.dart';
+import '../../../routes/app_router.dart';
+import '../../../services/snackbar_service.dart';
 
-class SignUpController extends GetxController {
-  final nameController = TextEditingController();
-  final emailController = TextEditingController();
-  final passwordController = TextEditingController();
-  final confirmPasswordController = TextEditingController();
-  final isLoading = false.obs;
+class SignUpState {
+  const SignUpState({this.isLoading = false});
+
+  final bool isLoading;
+
+  SignUpState copyWith({bool? isLoading}) {
+    return SignUpState(isLoading: isLoading ?? this.isLoading);
+  }
+}
+
+final signUpControllerProvider =
+    AutoDisposeNotifierProvider<SignUpController, SignUpState>(
+      SignUpController.new,
+    );
+
+class SignUpController extends AutoDisposeNotifier<SignUpState> {
+  late final TextEditingController nameController;
+  late final TextEditingController emailController;
+  late final TextEditingController passwordController;
+  late final TextEditingController confirmPasswordController;
 
   final _auth = FirebaseAuth.instance;
 
-  // Get UserRoleService lazily when needed, not at init time
-  UserRoleService get _roleService => Get.find<UserRoleService>();
+  @override
+  SignUpState build() {
+    nameController = TextEditingController();
+    emailController = TextEditingController();
+    passwordController = TextEditingController();
+    confirmPasswordController = TextEditingController();
+    ref.onDispose(() {
+      nameController.dispose();
+      emailController.dispose();
+      passwordController.dispose();
+      confirmPasswordController.dispose();
+    });
+    return const SignUpState();
+  }
 
   Future<void> signUp() async {
     final name = nameController.text.trim();
@@ -27,37 +55,34 @@ class SignUpController extends GetxController {
         email.isEmpty ||
         password.isEmpty ||
         confirmPassword.isEmpty) {
-      Get.snackbar(
+      SnackbarService.show(
         'Error',
         'Please fill in all fields',
         backgroundColor: const Color(0xFFFF5C5C),
-        colorText: Colors.white,
-        snackPosition: SnackPosition.BOTTOM,
+        textColor: Colors.white,
       );
       return;
     }
     if (password != confirmPassword) {
-      Get.snackbar(
+      SnackbarService.show(
         'Error',
         'Passwords do not match',
         backgroundColor: const Color(0xFFFF5C5C),
-        colorText: Colors.white,
-        snackPosition: SnackPosition.BOTTOM,
+        textColor: Colors.white,
       );
       return;
     }
     if (password.length < 6) {
-      Get.snackbar(
+      SnackbarService.show(
         'Error',
         'Password must be at least 6 characters',
         backgroundColor: const Color(0xFFFF5C5C),
-        colorText: Colors.white,
-        snackPosition: SnackPosition.BOTTOM,
+        textColor: Colors.white,
       );
       return;
     }
 
-    isLoading.value = true;
+    state = state.copyWith(isLoading: true);
     try {
       final credential = await _auth.createUserWithEmailAndPassword(
         email: email,
@@ -65,41 +90,33 @@ class SignUpController extends GetxController {
       );
       await credential.user?.updateDisplayName(name);
       if (credential.user != null) {
-        await _roleService.ensureAndGetRole(credential.user!);
+        await ref
+            .read(userRoleServiceProvider)
+            .ensureAndGetRole(credential.user!);
       }
       await _auth.signOut();
-      Get.snackbar(
+      SnackbarService.show(
         'Account Created!',
         'Please sign in to continue',
         backgroundColor: const Color(0xFFCBFF47),
-        colorText: const Color(0xFF0A0A0F),
-        snackPosition: SnackPosition.BOTTOM,
+        textColor: const Color(0xFF0A0A0F),
       );
-      Get.offAllNamed(Routes.LOGIN, arguments: {'email': email});
+      AppRouter.go(Routes.LOGIN, extra: {'email': email});
     } on FirebaseAuthException catch (e) {
       String message = 'Registration failed. Please try again.';
       if (e.code == 'email-already-in-use')
         message = 'An account already exists with this email.';
       if (e.code == 'invalid-email') message = 'Invalid email address.';
       if (e.code == 'weak-password') message = 'Password is too weak.';
-      Get.snackbar(
+      SnackbarService.show(
         'Error',
         message,
         backgroundColor: const Color(0xFFFF5C5C),
-        colorText: Colors.white,
-        snackPosition: SnackPosition.BOTTOM,
+        textColor: Colors.white,
       );
     } finally {
-      isLoading.value = false;
+      state = state.copyWith(isLoading: false);
     }
   }
-
-  @override
-  void onClose() {
-    nameController.dispose();
-    emailController.dispose();
-    passwordController.dispose();
-    confirmPasswordController.dispose();
-    super.onClose();
-  }
+  // Disposal handled by ref.onDispose.
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:get/get.dart';
+import '../../../routes/app_router.dart';
 
 class TrainerDetailsController extends GetxController {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -28,7 +29,7 @@ class TrainerDetailsController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    final args = Get.arguments;
+    final args = AppRouter.currentExtra;
     if (args is Map<String, dynamic>) {
       trainerName.value = args['name'] as String? ?? 'Trainer';
       specialty.value = args['specialty'] as String? ?? '';

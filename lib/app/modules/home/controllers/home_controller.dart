@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get/get.dart';
+import '../../../routes/app_router.dart';
+import '../../../services/snackbar_service.dart';
 import '../../../services/bookings_service.dart';
 
 class HomeController extends GetxController {
@@ -317,15 +319,15 @@ class HomeController extends GetxController {
 
   // ─── Stat Card Navigation ─────────────────────────────────────────────────
   void navigateToStreakDetails() {
-    Get.toNamed('/streak-details');
+    AppRouter.push('/streak-details');
   }
 
   void navigateToSessionsDetails() {
-    Get.toNamed('/my-bookings');
+    AppRouter.push('/my-bookings');
   }
 
   void navigateToGoalsDetails() {
-    Get.toNamed('/goals-details');
+    AppRouter.push('/goals-details');
   }
 
   void changeTab(int index) {
@@ -532,7 +534,7 @@ class HomeController extends GetxController {
   }
 
   void navigateToTrainerDetails(Map<String, dynamic> trainer) {
-    Get.toNamed('/trainer-details', arguments: trainer);
+    AppRouter.push('/trainer-details', extra: trainer);
   }
 
   void navigateToTrainerFromPost(Map<String, dynamic> post) {
@@ -559,7 +561,7 @@ class HomeController extends GetxController {
     }
 
     if (trainerName.isEmpty) {
-      Get.snackbar(
+      SnackbarService.show(
         'Trainer unavailable',
         'Could not open this trainer profile.',
       );
@@ -578,7 +580,7 @@ class HomeController extends GetxController {
 
   void navigateToBookingDetails(String bookingId) {
     // TODO: Navigate to booking details page
-    Get.toNamed('/booking/$bookingId');
+    AppRouter.push('/booking/$bookingId');
   }
 
   void navigateToMessages() {
@@ -586,20 +588,20 @@ class HomeController extends GetxController {
   }
 
   void navigateToNotifications() {
-    Get.toNamed('/notifications');
+    AppRouter.push('/notifications');
   }
 
   void navigateToSearch() {
-    Get.toNamed('/search');
+    AppRouter.push('/search');
   }
 
   // ─── Quick Action navigation ────────────────────────────────────────────
-  void navigateToBook() => Get.toNamed('/search');
+  void navigateToBook() => AppRouter.push('/search');
 
   void navigateToHistory() =>
-      Get.toNamed('/my-bookings', arguments: {'tab': 1});
+      AppRouter.push('/my-bookings', extra: {'tab': 1});
 
-  void navigateToPayment() => Get.toNamed('/wallet');
+  void navigateToPayment() => AppRouter.push('/wallet');
 
-  void claimPromo() => Get.toNamed('/search');
+  void claimPromo() => AppRouter.push('/search');
 }

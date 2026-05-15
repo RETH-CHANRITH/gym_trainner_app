@@ -55,6 +55,11 @@ class UserRoleService {
     switch (role) {
       case 'trainer':
       case 'admin':
+      case 'super_admin':
+      case 'support_admin':
+      case 'finance_admin':
+      case 'moderator':
+      case 'read_only_admin':
       case 'user':
         return role;
       default:
