@@ -4,7 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../services/snackbar_service.dart';
-import '../../../routes/app_routes.dart';
 import '../../../routes/app_router.dart';
 
 class AdminDashboardState {
@@ -127,20 +126,23 @@ class AdminDashboardState {
     );
   }
 }
+
 class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
-  final FirebaseFirestore _firestore;
   final List<StreamSubscription> _subscriptions = [];
   Timer? _kpiRecomputeDebounce;
   Timer? _activityRecomputeDebounce;
 
-  AdminDashboardNotifier({FirebaseFirestore? firestore}) : _firestore = firestore ?? FirebaseFirestore.instance;
-
   @override
   AdminDashboardState build() {
-    // Initialize with defaults, then start listeners
-    state = const AdminDashboardState();
     _init();
-    return state;
+    ref.onDispose(() {
+      _kpiRecomputeDebounce?.cancel();
+      _activityRecomputeDebounce?.cancel();
+      for (final s in _subscriptions) {
+        s.cancel();
+      }
+    });
+    return const AdminDashboardState();
   }
 
   void _init() {
@@ -152,38 +154,29 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
     _listenCollections();
   }
 
-  @override
-  void dispose() {
-    _kpiRecomputeDebounce?.cancel();
-    _activityRecomputeDebounce?.cancel();
-    for (final s in _subscriptions) {
-      s.cancel();
-    }
-    super.dispose();
-  }
-
   void _listenCollections() {
+    final firestore = FirebaseFirestore.instance;
     const int limit = 120;
 
     _subscriptions.add(
-      _firestore.collection('trainerApplications').limit(limit).snapshots().listen((snap) {
-        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList().cast<Map<String, dynamic>>();
+      firestore.collection('trainerApplications').limit(limit).snapshots().listen((snap) {
+        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
         state = state.copyWith(trainerApplications: list);
         _scheduleRecentActivityRecompute();
       }, onError: (_) {}),
     );
 
     _subscriptions.add(
-      _firestore.collection('users').limit(limit).snapshots().listen((snap) {
-        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList().cast<Map<String, dynamic>>();
+      firestore.collection('users').limit(limit).snapshots().listen((snap) {
+        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
         state = state.copyWith(users: list);
         _scheduleKpiRecompute();
       }, onError: (_) {}),
     );
 
     _subscriptions.add(
-      _firestore.collection('bookings').limit(limit).snapshots().listen((snap) {
-        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList().cast<Map<String, dynamic>>();
+      firestore.collection('bookings').limit(limit).snapshots().listen((snap) {
+        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
         state = state.copyWith(bookings: list);
         _scheduleKpiRecompute();
         _scheduleRecentActivityRecompute();
@@ -191,16 +184,16 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
     );
 
     _subscriptions.add(
-      _firestore.collection('transactions').limit(limit).snapshots().listen((snap) {
-        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList().cast<Map<String, dynamic>>();
+      firestore.collection('transactions').limit(limit).snapshots().listen((snap) {
+        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
         state = state.copyWith(transactions: list);
         _scheduleKpiRecompute();
       }, onError: (_) {}),
     );
 
     _subscriptions.add(
-      _firestore.collection('supportTickets').limit(limit).snapshots().listen((snap) {
-        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList().cast<Map<String, dynamic>>();
+      firestore.collection('supportTickets').limit(limit).snapshots().listen((snap) {
+        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
         state = state.copyWith(supportTickets: list);
         _scheduleKpiRecompute();
         _scheduleRecentActivityRecompute();
@@ -208,8 +201,8 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
     );
 
     _subscriptions.add(
-      _firestore.collection('disputes').limit(limit).snapshots().listen((snap) {
-        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList().cast<Map<String, dynamic>>();
+      firestore.collection('disputes').limit(limit).snapshots().listen((snap) {
+        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
         state = state.copyWith(disputes: list);
         _scheduleKpiRecompute();
         _scheduleRecentActivityRecompute();
@@ -217,32 +210,32 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
     );
 
     _subscriptions.add(
-      _firestore.collection('refunds').limit(limit).snapshots().listen((snap) {
-        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList().cast<Map<String, dynamic>>();
+      firestore.collection('refunds').limit(limit).snapshots().listen((snap) {
+        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
         state = state.copyWith(refunds: list);
         _scheduleKpiRecompute();
       }, onError: (_) {}),
     );
 
     _subscriptions.add(
-      _firestore.collection('payouts').limit(limit).snapshots().listen((snap) {
-        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList().cast<Map<String, dynamic>>();
+      firestore.collection('payouts').limit(limit).snapshots().listen((snap) {
+        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
         state = state.copyWith(payouts: list);
         _scheduleKpiRecompute();
       }, onError: (_) {}),
     );
 
     _subscriptions.add(
-      _firestore.collection('gdprRequests').limit(limit).snapshots().listen((snap) {
-        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList().cast<Map<String, dynamic>>();
+      firestore.collection('gdprRequests').limit(limit).snapshots().listen((snap) {
+        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
         state = state.copyWith(gdprRequests: list);
         _scheduleKpiRecompute();
       }, onError: (_) {}),
     );
 
     _subscriptions.add(
-      _firestore.collection('auditLogs').orderBy('createdAt', descending: true).limit(120).snapshots().listen((snap) {
-        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList().cast<Map<String, dynamic>>();
+      firestore.collection('auditLogs').orderBy('createdAt', descending: true).limit(120).snapshots().listen((snap) {
+        final list = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
         state = state.copyWith(auditLogs: list);
         _scheduleRecentActivityRecompute();
       }, onError: (_) {}),
@@ -462,7 +455,7 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
     if (uid == null || uid.isEmpty) return;
     final requestId = '${DateTime.now().millisecondsSinceEpoch}-${targetId.hashCode.abs()}';
     try {
-      await _firestore.collection('auditLogs').add({
+      await FirebaseFirestore.instance.collection('auditLogs').add({
         'actorId': uid,
         'action': action,
         'targetId': targetId,
@@ -494,9 +487,9 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
     await _guardedAction(
       action: 'user.suspend',
       targetId: userId,
-      before: state.users.firstWhere((u) => u['id'] == userId, orElse: () => {}),
+      before: state.users.where((u) => u['id'] == userId).firstOrNull,
       run: () async {
-        await _firestore.collection('users').doc(userId).set({
+        await FirebaseFirestore.instance.collection('users').doc(userId).set({
           'accountStatus': 'suspended',
           'suspensionReason': reason,
           'updatedAt': FieldValue.serverTimestamp(),
@@ -511,9 +504,9 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
     await _guardedAction(
       action: 'user.reactivate',
       targetId: userId,
-      before: state.users.firstWhere((u) => u['id'] == userId, orElse: () => {}),
+      before: state.users.where((u) => u['id'] == userId).firstOrNull,
       run: () async {
-        await _firestore.collection('users').doc(userId).set({
+        await FirebaseFirestore.instance.collection('users').doc(userId).set({
           'accountStatus': 'active',
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
@@ -527,9 +520,9 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
     await _guardedAction(
       action: 'booking.cancel',
       targetId: bookingId,
-      before: state.bookings.firstWhere((b) => b['id'] == bookingId, orElse: () => {}),
+      before: state.bookings.where((b) => b['id'] == bookingId).firstOrNull,
       run: () async {
-        await _firestore.collection('bookings').doc(bookingId).set({
+        await FirebaseFirestore.instance.collection('bookings').doc(bookingId).set({
           'status': 'cancelled',
           'cancellationReason': reason,
           'cancelledAt': FieldValue.serverTimestamp(),
@@ -544,7 +537,7 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
     if (bookingId.isEmpty || trainerId.isEmpty) return;
     state = state.copyWith(isActionLoading: true);
     try {
-      await _firestore.collection('bookings').doc(bookingId).set({
+      await FirebaseFirestore.instance.collection('bookings').doc(bookingId).set({
         'trainerId': trainerId,
         'reassignedAt': FieldValue.serverTimestamp(),
         'reassignedBy': FirebaseAuth.instance.currentUser?.uid,
@@ -562,14 +555,14 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
     await _guardedAction(
       action: 'trainer_application.approve',
       targetId: appId,
-      before: state.trainerApplications.firstWhere((a) => a['id'] == appId, orElse: () => {}),
+      before: state.trainerApplications.where((a) => a['id'] == appId).firstOrNull,
       run: () async {
-        await _firestore.collection('trainerApplications').doc(appId).set({
+        await FirebaseFirestore.instance.collection('trainerApplications').doc(appId).set({
           'status': 'approved',
           'reviewedAt': FieldValue.serverTimestamp(),
           'reviewedBy': FirebaseAuth.instance.currentUser?.uid,
         }, SetOptions(merge: true));
-        await _firestore.collection('users').doc(userId).set({
+        await FirebaseFirestore.instance.collection('users').doc(userId).set({
           'role': 'trainer',
           'trainerApproved': true,
           'accountStatus': 'active',
@@ -584,9 +577,9 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
     await _guardedAction(
       action: 'trainer_application.reject',
       targetId: appId,
-      before: state.trainerApplications.firstWhere((a) => a['id'] == appId, orElse: () => {}),
+      before: state.trainerApplications.where((a) => a['id'] == appId).firstOrNull,
       run: () async {
-        await _firestore.collection('trainerApplications').doc(appId).set({
+        await FirebaseFirestore.instance.collection('trainerApplications').doc(appId).set({
           'status': 'rejected',
           'rejectionNotes': notes,
           'reviewedAt': FieldValue.serverTimestamp(),
@@ -602,9 +595,9 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
     await _guardedAction(
       action: 'payout.paid',
       targetId: payoutId,
-      before: state.payouts.firstWhere((p) => p['id'] == payoutId, orElse: () => {}),
+      before: state.payouts.where((p) => p['id'] == payoutId).firstOrNull,
       run: () async {
-        await _firestore.collection('payouts').doc(payoutId).set({
+        await FirebaseFirestore.instance.collection('payouts').doc(payoutId).set({
           'status': 'paid',
           'paidAt': FieldValue.serverTimestamp(),
           'markedPaidBy': FirebaseAuth.instance.currentUser?.uid,
@@ -619,9 +612,9 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
     await _guardedAction(
       action: 'payout.approve',
       targetId: payoutId,
-      before: state.payouts.firstWhere((p) => p['id'] == payoutId, orElse: () => {}),
+      before: state.payouts.where((p) => p['id'] == payoutId).firstOrNull,
       run: () async {
-        await _firestore.collection('payouts').doc(payoutId).set({
+        await FirebaseFirestore.instance.collection('payouts').doc(payoutId).set({
           'status': 'approved',
           'approvedAt': FieldValue.serverTimestamp(),
           'approvedBy': FirebaseAuth.instance.currentUser?.uid,
@@ -639,7 +632,7 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
       targetId: refundId,
       before: refund,
       run: () async {
-        await _firestore.collection('refunds').doc(refundId).set({
+        await FirebaseFirestore.instance.collection('refunds').doc(refundId).set({
           'status': 'approved',
           'updatedBy': FirebaseAuth.instance.currentUser?.uid,
           'updatedAt': FieldValue.serverTimestamp(),
@@ -657,7 +650,7 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
       targetId: refundId,
       before: refund,
       run: () async {
-        await _firestore.collection('refunds').doc(refundId).set({
+        await FirebaseFirestore.instance.collection('refunds').doc(refundId).set({
           'status': 'rejected',
           'updatedBy': FirebaseAuth.instance.currentUser?.uid,
           'updatedAt': FieldValue.serverTimestamp(),
@@ -681,9 +674,13 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
     state = state.copyWith(filterUsersStatus: status);
   }
 
+  void setCurrentTab(int index) {
+    state = state.copyWith(currentTab: index);
+  }
+
   Future<void> logout() async {
     await FirebaseAuth.instance.signOut();
-    AppRouter.go(Routes.LOGIN);
+    AppRouter.go('/login');
   }
 }
 

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
 import '../../../../config/glass_ui.dart';
 import '../../../routes/app_router.dart';
 

@@ -1,9 +1,8 @@
-import 'package:get/get.dart';
 import 'dart:convert';
 import 'package:flutter/services.dart';
 
 /// Service to load and check admin permissions based on user role.
-class AdminPermissionService extends GetxService {
+class AdminPermissionService {
   Map<String, dynamic> _permissionsConfig = {};
   Map<String, List<String>> _rolePermissions = {};
   List<Map<String, dynamic>> _menuItems = [];

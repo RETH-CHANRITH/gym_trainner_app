@@ -256,7 +256,7 @@ class SettingsController extends AutoDisposeNotifier<SettingsState> {
     // ignore: avoid_dynamic_calls
     try {
       // preserve existing string route
-      // Get.toNamed(Routes.WALLET);
+      // AppRouter.go(Routes.WALLET);
     } catch (_) {}
   }
 

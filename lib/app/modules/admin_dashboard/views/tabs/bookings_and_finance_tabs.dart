@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../../config/glass_ui.dart';
 import '../../controllers/admin_dashboard_notifier.dart';
 import '../components/admin_components.dart';
+import '../../../../routes/app_router.dart';
 
 class BookingsTab extends ConsumerWidget {
   const BookingsTab({super.key});
@@ -26,26 +26,28 @@ class BookingsTab extends ConsumerWidget {
           ),
         ),
         Expanded(
-          child: () {
-            if (state.isLoading) {
-              return Center(child: CircularProgressIndicator(color: kNeon));
-            }
+          child: Builder(
+            builder: (context) {
+              if (state.isLoading) {
+                return const Center(child: CircularProgressIndicator(color: kNeon));
+              }
 
-            if (state.bookings.isEmpty) {
-              return EmptyStateWidget(
-                title: 'No Bookings',
-                message: 'No bookings to display',
-                icon: Icons.calendar_today_rounded,
+              if (state.bookings.isEmpty) {
+                return const EmptyStateWidget(
+                  title: 'No Bookings',
+                  message: 'No bookings to display',
+                  icon: Icons.calendar_today_rounded,
+                );
+              }
+
+              return ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                itemCount: state.bookings.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (context, index) => _buildBookingCard(context, ref, state.bookings[index]),
               );
-            }
-
-            return ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              itemCount: state.bookings.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (context, index) => _buildBookingCard(context, ref, state.bookings[index]),
-            );
-          }(),
+            },
+          ),
         ),
       ],
     );
@@ -149,65 +151,74 @@ class BookingsTab extends ConsumerWidget {
   }
 
   void _showCancelDialog(BuildContext context, WidgetRef ref, String bookingId) {
-    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
     final reasonController = TextEditingController();
-     showDialog<void>(
-       context: context,
-       builder: (context) => AlertDialog(
-         backgroundColor: const Color(0xFF1A0330),
-         title: Text('Cancel Booking', style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
-         content: TextField(
-           controller: reasonController,
-           maxLines: 3,
-           decoration: InputDecoration(hintText: 'Cancellation reason...', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)), filled: true, fillColor: Colors.white.withOpacity(0.05)),
-         ),
-         actions: [
-           AdminActionButton(label: 'Keep', isOutlined: true, onPressed: () => Navigator.of(context).pop()),
-           const SizedBox(width: 8),
-           Consumer(builder: (context, ref, _) {
-             final isLoading = ref.watch(adminDashboardNotifierProvider).isActionLoading;
-             return AdminActionButton(
-               label: 'Cancel',
-               isDestructive: true,
-               isLoading: isLoading,
-               onPressed: () {
-                 ref.read(adminDashboardNotifierProvider.notifier).cancelBooking(bookingId, reasonController.text);
-                 Navigator.of(context).pop();
-               },
-             );
-           }),
-         ],
-       ),
-     );
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF1A0330),
+        title: Text('Cancel Booking', style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
+        content: TextField(
+          controller: reasonController,
+          maxLines: 3,
+          style: const TextStyle(color: Colors.white),
+          decoration: InputDecoration(hintText: 'Cancellation reason...', hintStyle: const TextStyle(color: kMuted), border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)), filled: true, fillColor: Colors.white.withOpacity(0.05)),
+        ),
+        actions: [
+          AdminActionButton(label: 'Keep', isOutlined: true, onPressed: () => Navigator.of(context).pop()),
+          const SizedBox(width: 8),
+          Consumer(builder: (context, ref, _) {
+            final isLoading = ref.watch(adminDashboardNotifierProvider).isActionLoading;
+            return AdminActionButton(
+              label: 'Cancel',
+              isDestructive: true,
+              isLoading: isLoading,
+              onPressed: () {
+                ref.read(adminDashboardNotifierProvider.notifier).cancelBooking(bookingId, reasonController.text);
+                Navigator.of(context).pop();
+              },
+            );
+          }),
+        ],
+      ),
+    );
   }
 
   void _showReassignDialog(BuildContext context, WidgetRef ref, String bookingId) {
-    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
     final trainerIdController = TextEditingController();
-     showDialog<void>(
-       context: context,
-       builder: (context) => AlertDialog(
-         backgroundColor: const Color(0xFF1A0330),
-         title: Text('Reassign Booking', style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
-         content: TextField(
-           controller: trainerIdController,
-           decoration: InputDecoration(hintText: 'New Trainer ID...', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)), filled: true, fillColor: Colors.white.withOpacity(0.05)),
-         ),
-         actions: [
-           AdminActionButton(label: 'Cancel', isOutlined: true, onPressed: () => Navigator.of(context).pop()),
-           const SizedBox(width: 8),
-           AdminActionButton(
-             label: 'Reassign',
-             onPressed: () {
-               if (trainerIdController.text.isNotEmpty) {
-                 ref.read(adminDashboardNotifierProvider.notifier).reassignBooking(bookingId, trainerIdController.text);
-                 Navigator.of(context).pop();
-               }
-             },
-           ),
-         ],
-       ),
-     );
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF1A0330),
+        title: Text('Reassign Booking', style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
+        content: TextField(
+          controller: trainerIdController,
+          style: const TextStyle(color: Colors.white),
+          decoration: InputDecoration(hintText: 'New Trainer ID...', hintStyle: const TextStyle(color: kMuted), border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)), filled: true, fillColor: Colors.white.withOpacity(0.05)),
+        ),
+        actions: [
+          AdminActionButton(label: 'Cancel', isOutlined: true, onPressed: () => Navigator.of(context).pop()),
+          const SizedBox(width: 8),
+          AdminActionButton(
+            label: 'Reassign',
+            onPressed: () {
+              if (trainerIdController.text.isNotEmpty) {
+                ref.read(adminDashboardNotifierProvider.notifier).reassignBooking(bookingId, trainerIdController.text);
+                Navigator.of(context).pop();
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class BookingsTabContainer extends ConsumerWidget {
+  const BookingsTabContainer({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return const BookingsTab();
   }
 }
 
@@ -216,8 +227,6 @@ class FinanceTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(adminDashboardNotifierProvider);
-    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
     return DefaultTabController(
       length: 2,
       child: Column(
@@ -241,9 +250,9 @@ class FinanceTab extends ConsumerWidget {
   Widget _buildPayoutsTab(WidgetRef ref) {
     final state = ref.watch(adminDashboardNotifierProvider);
     final notifier = ref.read(adminDashboardNotifierProvider.notifier);
-    if (state.isLoading) return Center(child: CircularProgressIndicator(color: kNeon));
+    if (state.isLoading) return const Center(child: CircularProgressIndicator(color: kNeon));
     if (state.payouts.isEmpty) {
-      return EmptyStateWidget(
+      return const EmptyStateWidget(
         title: 'No Payouts',
         message: 'No payout requests',
         icon: Icons.account_balance_rounded,
@@ -258,6 +267,7 @@ class FinanceTab extends ConsumerWidget {
         final payout = state.payouts[index];
         final status = payout['status'] as String? ?? 'pending';
         final amount = payout['amount'] as num? ?? 0;
+        final id = payout['id'] as String? ?? '';
 
         return Container(
           padding: const EdgeInsets.all(14),
@@ -291,7 +301,7 @@ class FinanceTab extends ConsumerWidget {
                       child: AdminActionButton(
                         label: 'Approve',
                         isLoading: state.isActionLoading,
-                        onPressed: () => notifier.approvePayout(payout['id']),
+                        onPressed: id.isNotEmpty ? () => notifier.approvePayout(id) : null,
                       ),
                     ),
                   ],
@@ -303,7 +313,7 @@ class FinanceTab extends ConsumerWidget {
                       child: AdminActionButton(
                         label: 'Mark as Paid',
                         isLoading: state.isActionLoading,
-                        onPressed: () => notifier.markPayoutAsPaid(payout['id']),
+                        onPressed: id.isNotEmpty ? () => notifier.markPayoutAsPaid(id) : null,
                       ),
                     ),
                   ],
@@ -318,9 +328,9 @@ class FinanceTab extends ConsumerWidget {
   Widget _buildRefundsTab(WidgetRef ref) {
     final state = ref.watch(adminDashboardNotifierProvider);
     final notifier = ref.read(adminDashboardNotifierProvider.notifier);
-    if (state.isLoading) return Center(child: CircularProgressIndicator(color: kNeon));
+    if (state.isLoading) return const Center(child: CircularProgressIndicator(color: kNeon));
     if (state.refunds.isEmpty) {
-      return EmptyStateWidget(
+      return const EmptyStateWidget(
         title: 'No Refunds',
         message: 'No refund requests',
         icon: Icons.money_off_rounded,
@@ -361,6 +371,7 @@ class FinanceTab extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 10),
+              if (status == 'pending' || status == 'requested')
               Row(
                 children: [
                   Expanded(
@@ -378,3 +389,4 @@ class FinanceTab extends ConsumerWidget {
       },
     );
   }
+}

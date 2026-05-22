@@ -1,11 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:get/get.dart';
 import 'package:uuid/uuid.dart';
 
 /// Centralized admin API service for all admin operations.
 /// Handles verification, data fetching, mutations, and audit logging.
-class AdminApiService extends GetxService {
+class AdminApiService {
   final _firestore = FirebaseFirestore.instance;
   final _auth = FirebaseAuth.instance;
 

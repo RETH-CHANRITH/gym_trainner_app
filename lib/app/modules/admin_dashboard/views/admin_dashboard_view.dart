@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
- 
+
 import '../../../../config/glass_ui.dart';
 import '../controllers/admin_dashboard_notifier.dart';
 import 'tabs/console_tab.dart';
@@ -57,7 +56,7 @@ class AdminDashboardView extends ConsumerWidget {
         ),
         actions: [
           IconButton(
-            onPressed: () => _showLogoutDialog(ref),
+            onPressed: () => _showLogoutDialog(context, ref),
             icon: const Icon(Icons.logout_rounded, color: Colors.white),
             tooltip: 'Logout',
           ),
@@ -68,7 +67,7 @@ class AdminDashboardView extends ConsumerWidget {
           Positioned.fill(child: trainerBackground()),
           IndexedStack(
             index: state.currentTab,
-            children: [
+            children: const [
               ConsoleTab(),
               UsersTab(),
               TrainerApplicationsTab(),
@@ -78,43 +77,90 @@ class AdminDashboardView extends ConsumerWidget {
           ),
         ],
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        type: BottomNavigationBarType.fixed,
-        currentIndex: state.currentTab,
-        backgroundColor: const Color(0xFF07010E).withValues(alpha: 0.85),
-        selectedItemColor: _tabAccents[state.currentTab],
-        unselectedItemColor: const Color(0xFF8484A0),
-        onTap: (index) => notifier.state = notifier.state.copyWith(currentTab: index),
-        items: List.generate(
-          _tabLabels.length,
-          (index) => BottomNavigationBarItem(
-            icon: Icon(_tabIcons[index]),
-            label: _tabLabels[index],
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          height: 84,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFF111118),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: Colors.white.withOpacity(0.06)),
+          ),
+          child: Row(
+            children: List.generate(_tabLabels.length, (index) {
+              final isActive = state.currentTab == index;
+              return Expanded(
+                child: InkWell(
+                  onTap: () => notifier.setCurrentTab(index),
+                  borderRadius: BorderRadius.circular(14),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: isActive ? _tabAccents[index] : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            _tabIcons[index],
+                            size: 20,
+                            color: isActive ? Colors.black : const Color(0xFF8484A0),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          _tabLabels[index],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.dmSans(
+                            color: isActive ? _tabAccents[index] : const Color(0xFF8484A0),
+                            fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
           ),
         ),
       ),
     );
   }
 
-  void _showLogoutDialog(WidgetRef ref) {
+  void _showLogoutDialog(BuildContext context, WidgetRef ref) {
     showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF1A1620),
-        title: Text('Logout', style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
-        content: Text('Are you sure you want to logout?', style: GoogleFonts.dmSans(fontSize: 14, color: const Color(0xFFB8B8C8))),
+        title: Text('Logout',
+            style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
+        content: Text('Are you sure you want to logout?',
+            style: GoogleFonts.dmSans(fontSize: 14, color: const Color(0xFFB8B8C8))),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text('Cancel', style: GoogleFonts.dmSans(fontWeight: FontWeight.w600, color: const Color(0xFF38C9FF))),
+            child: Text('Cancel',
+                style: GoogleFonts.dmSans(fontWeight: FontWeight.w600, color: const Color(0xFF38C9FF))),
           ),
           TextButton(
             onPressed: () async {
               Navigator.of(context).pop();
               await ref.read(adminDashboardNotifierProvider.notifier).logout();
             },
-            child: Text('Logout', style: GoogleFonts.dmSans(fontWeight: FontWeight.w600, color: const Color(0xFFFF4F4F))),
+            child: Text('Logout',
+                style: GoogleFonts.dmSans(fontWeight: FontWeight.w600, color: const Color(0xFFFF4F4F))),
           ),
         ],
       ),
