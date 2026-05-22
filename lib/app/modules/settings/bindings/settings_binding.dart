@@ -1,9 +1,10 @@
+// bindings kept for compatibility with route references.
+// Settings is now provided via Riverpod; no Get.lazyPut registration required.
 import 'package:get/get.dart';
-import '../controllers/settings_controller.dart';
 
 class SettingsBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<SettingsController>(() => SettingsController());
+    // no-op: Riverpod providers supply the controller.
   }
 }

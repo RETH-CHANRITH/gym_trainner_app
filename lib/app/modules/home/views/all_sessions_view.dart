@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../routes/app_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../config/glass_ui.dart';
@@ -1132,7 +1132,7 @@ class _VideoDetailPageState extends State<_VideoDetailPage> {
           right: 16,
           child: Builder(
             builder: (_) {
-              final favSvc = Get.find<FavouritesService>();
+              final favSvc = ProviderContainer().read(favouritesControllerProvider.notifier);
               final trainerMap = {
                 'name': session['trainer'],
                 'specialty': session['specialty'],

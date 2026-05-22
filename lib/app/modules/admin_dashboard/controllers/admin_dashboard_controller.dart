@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get/get.dart';
+import '../../../services/snackbar_service.dart';
 
 import '../../../routes/app_pages.dart';
 
@@ -454,7 +455,7 @@ class AdminDashboardController extends GetxController {
         }, SetOptions(merge: true));
       },
       onSuccess: () {
-        Get.snackbar('Ticket resolved', 'Support ticket marked as resolved.');
+        SnackbarService.show('Ticket resolved', 'Support ticket marked as resolved.');
       },
     );
   }
@@ -475,7 +476,7 @@ class AdminDashboardController extends GetxController {
         }, SetOptions(merge: true));
       },
       onSuccess: () {
-        Get.snackbar('Ticket updated', 'Support ticket moved to in-progress.');
+        SnackbarService.show('Ticket updated', 'Support ticket moved to in-progress.');
       },
     );
   }
@@ -496,7 +497,7 @@ class AdminDashboardController extends GetxController {
         }, SetOptions(merge: true));
       },
       onSuccess: () {
-        Get.snackbar('Dispute assigned', 'Dispute assigned to your queue.');
+        SnackbarService.show('Dispute assigned', 'Dispute assigned to your queue.');
       },
     );
   }
@@ -517,7 +518,7 @@ class AdminDashboardController extends GetxController {
         }, SetOptions(merge: true));
       },
       onSuccess: () {
-        Get.snackbar('Dispute resolved', 'Dispute marked as resolved.');
+        SnackbarService.show('Dispute resolved', 'Dispute marked as resolved.');
       },
     );
   }
@@ -554,7 +555,7 @@ class AdminDashboardController extends GetxController {
         }, SetOptions(merge: true));
       },
       onSuccess: () {
-        Get.snackbar('Refund updated', message);
+        SnackbarService.show('Refund updated', message);
       },
     );
   }
@@ -579,11 +580,9 @@ class AdminDashboardController extends GetxController {
         }, SetOptions(merge: true));
       },
       onSuccess: () {
-        Get.snackbar(
+        SnackbarService.show(
           suspend ? 'User suspended' : 'User reactivated',
-          suspend
-              ? 'Account has been suspended.'
-              : 'Account access restored successfully.',
+          suspend ? 'Account has been suspended.' : 'Account access restored successfully.',
         );
       },
     );
@@ -614,7 +613,7 @@ class AdminDashboardController extends GetxController {
         }, SetOptions(merge: true));
       },
       onSuccess: () {
-        Get.snackbar('Payout updated', message);
+        SnackbarService.show('Payout updated', message);
       },
     );
   }
@@ -653,7 +652,7 @@ class AdminDashboardController extends GetxController {
         }, SetOptions(merge: true));
       },
       onSuccess: () {
-        Get.snackbar('GDPR request updated', message);
+        SnackbarService.show('GDPR request updated', message);
       },
     );
   }
@@ -667,7 +666,7 @@ class AdminDashboardController extends GetxController {
   }) async {
     if (isActionLoading.value) return;
     isActionLoading.value = true;
-    try {
+      try {
       await run();
       await _writeAuditLog(
         action: action,
@@ -677,7 +676,7 @@ class AdminDashboardController extends GetxController {
         status: 'success',
       );
       onSuccess?.call();
-    } catch (_) {
+      } catch (_) {
       await _writeAuditLog(
         action: action,
         targetId: targetId,
@@ -685,7 +684,7 @@ class AdminDashboardController extends GetxController {
         after: {'result': 'failed'},
         status: 'failed',
       );
-      Get.snackbar(
+      SnackbarService.show(
         'Action failed',
         'Unable to complete this action. Please check connectivity and retry.',
       );
@@ -759,7 +758,7 @@ class AdminDashboardController extends GetxController {
           }, SetOptions(merge: true));
         },
         onSuccess: () {
-          Get.snackbar('User suspended', 'Account has been suspended.');
+          SnackbarService.show('User suspended', 'Account has been suspended.');
         },
       );
     } finally {
@@ -788,7 +787,7 @@ class AdminDashboardController extends GetxController {
           }, SetOptions(merge: true));
         },
         onSuccess: () {
-          Get.snackbar('User reactivated', 'Account access restored.');
+          SnackbarService.show('User reactivated', 'Account access restored.');
         },
       );
     } finally {
@@ -824,7 +823,7 @@ class AdminDashboardController extends GetxController {
           }, SetOptions(merge: true));
         },
         onSuccess: () {
-          Get.snackbar('Booking cancelled', 'Booking has been cancelled.');
+          SnackbarService.show('Booking cancelled', 'Booking has been cancelled.');
         },
       );
     } finally {
@@ -843,9 +842,9 @@ class AdminDashboardController extends GetxController {
         'reassignedAt': FieldValue.serverTimestamp(),
         'reassignedBy': FirebaseAuth.instance.currentUser?.uid,
       }, SetOptions(merge: true));
-      Get.snackbar('Reassigned', 'Booking reassigned to trainer.');
+      SnackbarService.show('Reassigned', 'Booking reassigned to trainer.');
     } catch (_) {
-      Get.snackbar('Error', 'Unable to reassign booking.');
+      SnackbarService.show('Error', 'Unable to reassign booking.');
     } finally {
       isActionLoading.value = false;
     }
@@ -886,8 +885,8 @@ class AdminDashboardController extends GetxController {
             'accountStatus': 'active',
           }, SetOptions(merge: true));
         },
-        onSuccess: () {
-          Get.snackbar('Approved', 'Trainer application approved.');
+          onSuccess: () {
+          SnackbarService.show('Approved', 'Trainer application approved.');
         },
       );
     } finally {
@@ -919,7 +918,7 @@ class AdminDashboardController extends GetxController {
           }, SetOptions(merge: true));
         },
         onSuccess: () {
-          Get.snackbar('Rejected', 'Trainer application rejected.');
+          SnackbarService.show('Rejected', 'Trainer application rejected.');
         },
       );
     } finally {
@@ -938,9 +937,9 @@ class AdminDashboardController extends GetxController {
         'paidAt': FieldValue.serverTimestamp(),
         'markedPaidBy': FirebaseAuth.instance.currentUser?.uid,
       }, SetOptions(merge: true));
-      Get.snackbar('Marked paid', 'Payout marked as paid.');
+      SnackbarService.show('Marked paid', 'Payout marked as paid.');
     } catch (_) {
-      Get.snackbar('Error', 'Unable to mark payout as paid.');
+      SnackbarService.show('Error', 'Unable to mark payout as paid.');
     } finally {
       isActionLoading.value = false;
     }
@@ -971,9 +970,9 @@ class AdminDashboardController extends GetxController {
         'approvedAt': FieldValue.serverTimestamp(),
         'approvedBy': FirebaseAuth.instance.currentUser?.uid,
       }, SetOptions(merge: true));
-      Get.snackbar('Approved', 'Payout approved successfully.');
+      SnackbarService.show('Approved', 'Payout approved successfully.');
     } catch (_) {
-      Get.snackbar('Error', 'Unable to approve payout.');
+      SnackbarService.show('Error', 'Unable to approve payout.');
     } finally {
       isActionLoading.value = false;
     }
@@ -988,6 +987,6 @@ class AdminDashboardController extends GetxController {
 
   Future<void> logout() async {
     await FirebaseAuth.instance.signOut();
-    Get.offAllNamed(Routes.LOGIN);
+    AppRouter.go(Routes.LOGIN);
   }
 }

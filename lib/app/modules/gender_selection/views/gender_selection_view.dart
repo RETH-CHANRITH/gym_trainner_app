@@ -1,22 +1,25 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../controllers/gender_selection_controller.dart';
 import '../../../../config/glass_ui.dart';
+import '../controllers/gender_selection_controller.dart';
 
-class GenderSelectionView extends GetView<GenderSelectionController> {
-  const GenderSelectionView({Key? key}) : super(key: key);
+class GenderSelectionView extends ConsumerWidget {
+  const GenderSelectionView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.read(genderSelectionControllerProvider.notifier);
+
     return Scaffold(
       backgroundColor: kInk,
       extendBodyBehindAppBar: true,
       appBar: glassAppBar(
         title: 'Your Gender',
-        onBack: () => controller.goBack(),
+        onBack: controller.goBack,
       ),
       body: Stack(
         children: [
@@ -52,16 +55,19 @@ class GenderSelectionView extends GetView<GenderSelectionController> {
                     child: Column(
                       children: [
                         _buildOption(
+                          ref: ref,
                           label: 'Male',
                           value: 'male',
                           icon: Icons.male_rounded,
                         ),
                         _buildOption(
+                          ref: ref,
                           label: 'Female',
                           value: 'female',
                           icon: Icons.female_rounded,
                         ),
                         _buildOption(
+                          ref: ref,
                           label: 'Other',
                           value: 'other',
                           icon: Icons.transgender_rounded,
@@ -71,7 +77,7 @@ class GenderSelectionView extends GetView<GenderSelectionController> {
                   ),
                   neonButton(
                     label: 'Continue',
-                    onPressed: () => controller.nextStep(),
+                    onPressed: controller.nextStep,
                   ),
                   const SizedBox(height: 8),
                 ],
@@ -84,72 +90,67 @@ class GenderSelectionView extends GetView<GenderSelectionController> {
   }
 
   Widget _buildOption({
+    required WidgetRef ref,
     required String label,
     required String value,
     required IconData icon,
   }) {
-    return Obx(() {
-      final isSelected = controller.selectedGender.value == value;
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: GestureDetector(
-          onTap: () => controller.selectGender(value),
-          child: LiquidTile(
-            selected: isSelected,
-            accent: kNeon,
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: (isSelected ? kNeon : Colors.white).withOpacity(
-                      0.12,
-                    ),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 22,
-                    color: isSelected ? kNeon : kMuted,
-                  ),
+    final state = ref.watch(genderSelectionControllerProvider);
+    final controller = ref.read(genderSelectionControllerProvider.notifier);
+    final isSelected = state.selectedGender == value;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GestureDetector(
+        onTap: () => controller.selectGender(value),
+        child: LiquidTile(
+          selected: isSelected,
+          accent: kNeon,
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: (isSelected ? kNeon : Colors.white).withOpacity(0.12),
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(width: 14),
-                Text(
-                  label,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: isSelected ? kNeon : Colors.white,
-                  ),
+                child: Icon(icon, size: 22, color: isSelected ? kNeon : kMuted),
+              ),
+              const SizedBox(width: 14),
+              Text(
+                label,
+                style: GoogleFonts.dmSans(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: isSelected ? kNeon : Colors.white,
                 ),
-                const Spacer(),
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color:
-                          !isSelected ? Colors.white.withOpacity(0.3) : kNeon,
-                      width: 2,
-                    ),
-                    color: isSelected ? kNeon : Colors.transparent,
+              ),
+              const Spacer(),
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: !isSelected ? Colors.white.withOpacity(0.3) : kNeon,
+                    width: 2,
                   ),
-                  child:
-                      isSelected
-                          ? const Icon(
-                            Icons.check_rounded,
-                            color: kInk,
-                            size: 14,
-                          )
-                          : null,
+                  color: isSelected ? kNeon : Colors.transparent,
                 ),
-              ],
-            ),
+                child:
+                    isSelected
+                        ? const Icon(
+                          Icons.check_rounded,
+                          color: kInk,
+                          size: 14,
+                        )
+                        : null,
+              ),
+            ],
           ),
         ),
-      );
-    });
+      ),
+    );
   }
 }

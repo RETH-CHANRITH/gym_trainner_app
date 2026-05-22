@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../config/glass_ui.dart';
+import '../../../routes/app_router.dart';
 import '../../my_bookings/controllers/my_bookings_controller.dart';
 import '../../wallet/controllers/wallet_controller.dart';
 import '../../../services/bookings_service.dart';
@@ -737,7 +738,7 @@ class _FavouriteViewState extends ConsumerState<FavouriteView> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => _bookingsCtrl.cancelBooking(index),
+                      onPressed: () => bookingsCtrl.cancelBooking(index),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: coral,
                         side: const BorderSide(color: coral),
@@ -787,7 +788,7 @@ class _FavouriteViewState extends ConsumerState<FavouriteView> {
                             )
                             : ElevatedButton(
                               onPressed:
-                                  () => _bookingsCtrl.payForSession(index),
+                                  () => bookingsCtrl.payForSession(index),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: neon,
                                 shape: RoundedRectangleBorder(
@@ -862,9 +863,9 @@ class _FavouriteViewState extends ConsumerState<FavouriteView> {
           child: InkWell(
             borderRadius: BorderRadius.circular(20),
             onTap:
-                () => Get.toNamed(
+                () => AppRouter.push(
                   '/trainer-details',
-                  arguments: {...t, 'isAvailable': t['available'] ?? false},
+                  extra: {...t, 'isAvailable': t['available'] ?? false},
                 ),
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -1013,7 +1014,7 @@ class _FavouriteViewState extends ConsumerState<FavouriteView> {
                     children: [
                       // Red heart remove button
                       GestureDetector(
-                        onTap: () => _favSvc.toggle(t),
+                        onTap: () => ref.read(favouritesControllerProvider.notifier).toggle(t),
                         child: Container(
                           width: 46,
                           height: 46,
@@ -1045,16 +1046,15 @@ class _FavouriteViewState extends ConsumerState<FavouriteView> {
                           icon: CupertinoIcons.calendar,
                           label: 'Book Session',
                           filled: true,
-                          onTap:
-                              () => Get.toNamed(
-                                '/book-session',
-                                arguments: {
-                                  'name': t['name'],
-                                  'specialty': t['specialty'],
-                                  'portrait': t['portrait'],
-                                  'price': t['price'],
-                                },
-                              ),
+                          onTap: () => AppRouter.push(
+                            '/book-session',
+                            extra: {
+                              'name': t['name'],
+                              'specialty': t['specialty'],
+                              'portrait': t['portrait'],
+                              'price': t['price'],
+                            },
+                          ),
                         ),
                       ),
                     ],

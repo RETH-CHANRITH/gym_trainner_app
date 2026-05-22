@@ -1,10 +1,29 @@
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../routes/app_router.dart';
 import '../../../services/snackbar_service.dart';
 import '../../../services/user_profile_service.dart';
 
-class ActivityLevelController extends GetxController {
-  var selectedLevel = Rx<String?>(null);
+class ActivityLevelState {
+  const ActivityLevelState({this.selectedLevel});
+
+  final String? selectedLevel;
+
+  ActivityLevelState copyWith({String? selectedLevel}) {
+    return ActivityLevelState(selectedLevel: selectedLevel ?? this.selectedLevel);
+  }
+}
+
+final activityLevelControllerProvider =
+    NotifierProvider<ActivityLevelController, ActivityLevelState>(
+      ActivityLevelController.new,
+    );
+
+class ActivityLevelController extends Notifier<ActivityLevelState> {
+  @override
+  ActivityLevelState build() {
+    return const ActivityLevelState();
+  }
 
   final levels = [
     {
@@ -30,18 +49,19 @@ class ActivityLevelController extends GetxController {
   ];
 
   void selectLevel(String level) {
-    selectedLevel.value = level;
+    state = state.copyWith(selectedLevel: level);
   }
 
   void nextStep() {
-    if (selectedLevel.value != null) {
+    final selectedLevel = state.selectedLevel;
+    if (selectedLevel != null) {
       final label =
           levels.firstWhere(
-                (l) => l['id'] == selectedLevel.value,
-                orElse: () => {'label': selectedLevel.value!},
+                (l) => l['id'] == selectedLevel,
+                orElse: () => {'label': selectedLevel},
               )['label']
               as String;
-      Get.find<UserProfileService>().activityLevel.value = label;
+      ref.read(userProfileControllerProvider.notifier).setActivityLevel(label);
       AppRouter.push('/fitness-level');
     } else {
       SnackbarService.show('Error', 'Please select your activity level');

@@ -1,4 +1,4 @@
-import 'package:get/get.dart';
+import 'package:flutter/widgets.dart';
 
 import '../modules/splash/bindings/splash_binding.dart';
 import '../modules/splash/views/splash_view.dart';
@@ -68,6 +68,15 @@ import '../modules/goals_details/bindings/goals_details_binding.dart';
 import '../modules/goals_details/views/goals_details_view.dart';
 
 part 'app_routes.dart';
+
+// Temporary shim for GetPage during migration away from GetX.
+// This allows route lists to compile while we convert bindings/providers.
+class GetPage {
+  final String name;
+  final Widget Function() page;
+  final dynamic binding;
+  const GetPage({required this.name, required this.page, this.binding});
+}
 
 class AppPages {
   static const INITIAL = Routes.SPLASH;

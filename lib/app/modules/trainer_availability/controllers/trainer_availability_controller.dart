@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import '../../../services/snackbar_service.dart';
 
 class TrainerAvailabilityController extends GetxController {
   // Days of the week with their availability status and times
@@ -41,10 +42,6 @@ class TrainerAvailabilityController extends GetxController {
 
   void saveAvailability() {
     // TODO: Implement saving to Firestore
-    Get.snackbar(
-      'Success',
-      'Availability saved! ${activeCount.value} days active.',
-      snackPosition: SnackPosition.BOTTOM,
-    );
+    SnackbarService.show('Success', 'Availability saved! ${activeCount.value} days active.');
   }
 }

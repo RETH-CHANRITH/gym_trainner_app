@@ -1,428 +1,103 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_trainer/app/modules/home/controllers/home_controller.dart';
+import 'package:gym_trainer/app/services/bookings_service.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
-  // App Colors
-  static const Color primaryPurple = Color(0xFF896CFE);
-  static const Color darkBg = Color(0xFF121217);
-  static const Color cardBg = Color(0xFF1E1C26);
-  static const Color borderColor = Color(0xFF2D2838);
-  static const Color accentYellow = Color(0xFFE2F163);
-  static const Color lightPurple = Color(0xFFB3A0FF);
-
-  // Get controller instance
-  HomeController get controller => Get.find<HomeController>();
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(homeControllerProvider);
+    final ctrl = ref.read(homeControllerProvider.notifier);
+
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20.0),
+        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 16),
-            _buildHeader(),
-            const SizedBox(height: 24),
-            _buildGreeting(),
+            _buildTopRow(ref),
+            const SizedBox(height: 18),
+            _buildGreeting(state),
+            const SizedBox(height: 18),
+            _buildSearchBar(ref),
             const SizedBox(height: 20),
-            _buildSearchBar(),
-            const SizedBox(height: 24),
-            _buildCategoryTabs(),
-            const SizedBox(height: 28),
-            _buildUpcomingSessionsSection(),
-            _buildSectionHeader('Top Trainers', () {}),
-            const SizedBox(height: 16),
-            _buildTrainersGrid(),
-            const SizedBox(height: 28),
-            _buildQuickActions(),
-            const SizedBox(height: 28),
-            _buildSpecialOfferCard(),
-            const SizedBox(height: 24),
+            _buildSectionHeader('Upcoming Sessions', () => ctrl.navigateToHistory()),
+            const SizedBox(height: 12),
+            _buildUpcomingSessions(ref),
+            const SizedBox(height: 20),
+            _buildSectionHeader('Top Trainers', () => ctrl.navigateToSearch()),
+            const SizedBox(height: 12),
+            _buildTrainersList(ref),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildTopRow(WidgetRef ref) {
+    final state = ref.watch(homeControllerProvider);
+    final ctrl = ref.read(homeControllerProvider.notifier);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        // Profile avatar
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [primaryPurple, lightPurple],
-            ),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: const Center(
-            child: Text(
-              'M',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
+        CircleAvatar(
+          radius: 22,
+          child: Text(state.userInitial.isNotEmpty ? state.userInitial : 'U'),
         ),
         Row(
           children: [
-            _buildMessageIcon(),
-            const SizedBox(width: 12),
-            _buildNotificationIcon(),
+            GestureDetector(
+              onTap: () => ctrl.navigateToMessages(),
+              child: const Padding(
+                padding: EdgeInsets.all(8.0),
+                child: Icon(CupertinoIcons.chat_bubble, color: Colors.white),
+              ),
+            ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: () => ctrl.navigateToNotifications(),
+              child: const Padding(
+                padding: EdgeInsets.all(8.0),
+                child: Icon(CupertinoIcons.bell, color: Colors.white),
+              ),
+            ),
           ],
         ),
       ],
     );
   }
 
-  Widget _buildMessageIcon() {
-    return GestureDetector(
-      onTap: () => controller.navigateToMessages(),
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: borderColor),
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            const Icon(
-              CupertinoIcons.chat_bubble,
-              color: Colors.white,
-              size: 22,
-            ),
-            Obx(() {
-              final badge = controller.unreadMessagesCount.value;
-              if (badge <= 0) return const SizedBox.shrink();
-              return Positioned(
-                top: 6,
-                right: 6,
-                child: Container(
-                  width: 16,
-                  height: 16,
-                  decoration: const BoxDecoration(
-                    color: accentYellow,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Text(
-                      badge > 9 ? '9+' : '$badge',
-                      style: const TextStyle(
-                        color: darkBg,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNotificationIcon() {
-    return GestureDetector(
-      onTap: () => controller.navigateToNotifications(),
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: borderColor),
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            const Icon(
-              CupertinoIcons.bell,
-              color: Colors.white,
-              size: 22,
-            ),
-            Obx(() {
-              final badge = controller.unreadNotificationsCount.value;
-              if (badge <= 0) return const SizedBox.shrink();
-              return Positioned(
-                top: 6,
-                right: 6,
-                child: Container(
-                  width: 16,
-                  height: 16,
-                  decoration: const BoxDecoration(
-                    color: accentYellow,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Text(
-                      badge > 9 ? '9+' : '$badge',
-                      style: const TextStyle(
-                        color: darkBg,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGreeting() {
+  Widget _buildGreeting(HomeState state) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Welcome back,',
-          style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 15),
-        ),
+        Text('Welcome back,', style: TextStyle(color: Colors.white.withOpacity(0.7))),
         const SizedBox(height: 4),
-        const Text(
-          'Mostafa 👋',
-          style: TextStyle(
-            color: primaryPurple,
-            fontSize: 26,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Find your perfect trainer today',
-          style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 14),
-        ),
+        Text(state.userName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
       ],
     );
   }
 
-  Widget _buildSearchBar() {
+  Widget _buildSearchBar(WidgetRef ref) {
+    final ctrl = ref.read(homeControllerProvider.notifier);
     return GestureDetector(
-      onTap: () => controller.navigateToSearch(),
+      onTap: () => ctrl.navigateToSearch(),
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: borderColor),
+          color: const Color(0xFF1E1C26),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
-          children: [
-            Icon(CupertinoIcons.search, color: Colors.white.withOpacity(0.4), size: 22),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                'Search trainers...',
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.4),
-                  fontSize: 15,
-                ),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: primaryPurple,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(CupertinoIcons.slider_horizontal_3, color: Colors.white, size: 16),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCategoryTabs() {
-    final categories = [
-      {'icon': CupertinoIcons.sportscourt, 'label': 'Strength'},
-      {'icon': CupertinoIcons.person_2, 'label': 'Yoga'},
-      {'icon': CupertinoIcons.bolt, 'label': 'Cardio'},
-      {'icon': CupertinoIcons.hand_raised, 'label': 'Boxing'},
-    ];
-
-    return SizedBox(
-      height: 80,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: categories.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
-        itemBuilder: (context, index) {
-          return _buildCategoryItem(
-            categories[index]['icon'] as IconData,
-            categories[index]['label'] as String,
-            index,
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildCategoryItem(IconData icon, String label, int index) {
-    return Obx(() {
-      final isSelected = controller.selectedCategoryIndex.value == index;
-      return GestureDetector(
-        onTap: () => controller.selectCategory(index),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: 80,
-          decoration: BoxDecoration(
-            color: isSelected ? primaryPurple : cardBg,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: isSelected ? primaryPurple : borderColor),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                color: isSelected ? Colors.white : lightPurple,
-                size: 26,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: isSelected ? Colors.white : Colors.white70,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    });
-  }
-
-  Widget _buildUpcomingSessionsSection() {
-    return Obx(() {
-      if (controller.upcomingBookings.isEmpty) return const SizedBox.shrink();
-
-      return Column(
-        children: [
-          _buildSectionHeader('Upcoming Sessions', () {}),
-          const SizedBox(height: 14),
-          ...controller.upcomingBookings
-              .take(2)
-              .map(
-                (booking) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _buildSessionCard(booking),
-                ),
-              ),
-          const SizedBox(height: 16),
-        ],
-      );
-    });
-  }
-
-  Widget _buildSessionCard(Map<String, dynamic> booking) {
-    final isConfirmed = booking['status'] == 'confirmed';
-
-    return GestureDetector(
-      onTap: () => controller.navigateToBookingDetails(booking['id']),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors:
-                isConfirmed
-                    ? [primaryPurple, const Color(0xFF6B4EE6)]
-                    : [cardBg, const Color(0xFF252530)],
-          ),
-          borderRadius: BorderRadius.circular(18),
-          border: isConfirmed ? null : Border.all(color: borderColor),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(isConfirmed ? 0.2 : 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                CupertinoIcons.sportscourt,
-                color: isConfirmed ? Colors.white : lightPurple,
-                size: 24,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    booking['sessionType'] ?? '',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    'with ${booking['trainerName']}',
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.7),
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isConfirmed ? accentYellow : lightPurple,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    booking['date'] ?? '',
-                    style: TextStyle(
-                      color: isConfirmed ? darkBg : Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  booking['time'] ?? '',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
+          children: const [
+            Icon(CupertinoIcons.search, color: Colors.white54),
+            SizedBox(width: 12),
+            Expanded(child: Text('Search trainers...', style: TextStyle(color: Colors.white54))),
+            Icon(CupertinoIcons.slider_horizontal_3, color: Colors.white54),
           ],
         ),
       ),
@@ -433,291 +108,56 @@ class HomeScreen extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: accentYellow,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        Text(title, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
         GestureDetector(
           onTap: onTap,
-          child: const Row(
-            children: [
-              Text(
-                'View All',
-                style: TextStyle(color: lightPurple, fontSize: 13),
-              ),
-              SizedBox(width: 4),
-              Icon(CupertinoIcons.chevron_forward, color: lightPurple, size: 11),
-            ],
-          ),
+          child: const Text('View All', style: TextStyle(color: Colors.white54)),
         ),
       ],
     );
   }
 
-  Widget _buildTrainersGrid() {
+  Widget _buildUpcomingSessions(WidgetRef ref) {
+    final bookings = ref.watch(bookingsControllerProvider);
+    if (bookings.upcomingBookings.isEmpty) return const SizedBox.shrink();
+    return Column(
+      children: bookings.upcomingBookings.take(2).map((b) {
+        return ListTile(
+          title: Text(b['trainer'] ?? '', style: const TextStyle(color: Colors.white)),
+          subtitle: Text(b['date'] ?? '', style: const TextStyle(color: Colors.white54)),
+          trailing: Text(b['time'] ?? '', style: const TextStyle(color: Colors.white54)),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildTrainersList(WidgetRef ref) {
+    final state = ref.watch(homeControllerProvider);
+    if (state.featuredTrainers.isEmpty) return const SizedBox.shrink();
     return SizedBox(
-      height: 220,
-      child: Obx(
-        () => ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: controller.featuredTrainers.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 14),
-          itemBuilder:
-              (_, index) =>
-                  _buildTrainerCard(controller.featuredTrainers[index]),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTrainerCard(Map<String, dynamic> trainer) {
-    final isAvailable = trainer['isAvailable'] == true;
-
-    return GestureDetector(
-      onTap: () => controller.navigateToTrainerDetails(trainer['id']),
-      child: Container(
-        width: 160,
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: borderColor),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Image
-            Stack(
-              children: [
-                ClipRRect(
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(18),
-                  ),
-                  child: Container(
-                    height: 100,
-                    width: double.infinity,
-                    color: borderColor,
-                    child: Image.network(
-                      trainer['image'] ?? '',
-                      fit: BoxFit.cover,
-                      errorBuilder:
-                          (_, __, ___) => const Center(
-                            child: Icon(
-                              CupertinoIcons.person,
-                              color: primaryPurple,
-                              size: 40,
-                            ),
-                          ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isAvailable ? Colors.green : Colors.grey,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      isAvailable ? 'Available' : 'Busy',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            // Info
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    trainer['name'] ?? '',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    trainer['specialty'] ?? '',
-                    style: const TextStyle(color: lightPurple, fontSize: 11),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(CupertinoIcons.star_fill, color: accentYellow, size: 14),
-                          const SizedBox(width: 3),
-                          Text(
-                            '${trainer['rating']}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        '\$${trainer['pricePerHour']}/h',
-                        style: const TextStyle(
-                          color: accentYellow,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildQuickActions() {
-    final actions = [
-      {'icon': CupertinoIcons.calendar, 'label': 'Book'},
-      {'icon': CupertinoIcons.time, 'label': 'History'},
-      {'icon': CupertinoIcons.creditcard, 'label': 'Payment'},
-      {'icon': CupertinoIcons.headphones, 'label': 'Support'},
-    ];
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children:
-          actions.map((action) {
-            return GestureDetector(
-              onTap: () {},
-              child: Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      action['icon'] as IconData,
-                      color: primaryPurple,
-                      size: 24,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      action['label'] as String,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }).toList(),
-    );
-  }
-
-  Widget _buildSpecialOfferCard() {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [lightPurple, primaryPurple]),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          Expanded(
+      height: 180,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: state.featuredTrainers.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (_, i) {
+          final t = state.featuredTrainers[i];
+          return Container(
+            width: 140,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: const Color(0xFF1E1C26), borderRadius: BorderRadius.circular(12)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: accentYellow,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Text(
-                    'LIMITED OFFER',
-                    style: TextStyle(
-                      color: darkBg,
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'Get 20% Off\nFirst Session',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ElevatedButton(
-                  onPressed: () {},
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: primaryPurple,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 8,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: const Text(
-                    'Book Now',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                  ),
-                ),
+                Expanded(child: t['image'] != null && t['image'] != '' ? Image.network(t['image'], fit: BoxFit.cover) : const Icon(CupertinoIcons.person)),
+                const SizedBox(height: 8),
+                Text(t['name'] ?? '', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                Text('\$${t['pricePerHour'] ?? ''}/h', style: const TextStyle(color: Colors.white54)),
               ],
             ),
-          ),
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(CupertinoIcons.tag, color: Colors.white, size: 40),
-          ),
-        ],
+          );
+        },
       ),
     );
   }

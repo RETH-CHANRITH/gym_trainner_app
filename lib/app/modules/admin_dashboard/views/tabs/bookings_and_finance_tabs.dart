@@ -1,37 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../../config/glass_ui.dart';
-import '../../controllers/admin_dashboard_controller.dart';
+import '../../controllers/admin_dashboard_notifier.dart';
 import '../components/admin_components.dart';
 
-class BookingsTab extends GetView<AdminDashboardController> {
+class BookingsTab extends ConsumerWidget {
   const BookingsTab({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(adminDashboardNotifierProvider);
+    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
+
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              AdminActionButton(
-                label: 'Refresh Bookings',
-                icon: Icons.refresh_rounded,
-                onPressed: () => controller.loadBookings(),
-                width: double.infinity,
-              ),
-            ],
+          child: AdminActionButton(
+            label: 'Refresh Bookings',
+            icon: Icons.refresh_rounded,
+            onPressed: () => notifier.loadBookings(),
+            width: double.infinity,
           ),
         ),
         Expanded(
-          child: Obx(() {
-            if (controller.loadingBookings.value) {
+          child: () {
+            if (state.isLoading) {
               return Center(child: CircularProgressIndicator(color: kNeon));
             }
 
-            if (controller.bookings.isEmpty) {
+            if (state.bookings.isEmpty) {
               return EmptyStateWidget(
                 title: 'No Bookings',
                 message: 'No bookings to display',
@@ -41,19 +41,19 @@ class BookingsTab extends GetView<AdminDashboardController> {
 
             return ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              itemCount: controller.bookings.length,
+              itemCount: state.bookings.length,
               separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder:
-                  (context, index) =>
-                      _buildBookingCard(context, controller.bookings[index]),
+              itemBuilder: (context, index) => _buildBookingCard(context, ref, state.bookings[index]),
             );
-          }),
+          }(),
         ),
       ],
     );
   }
 
-  Widget _buildBookingCard(BuildContext context, Map<String, dynamic> booking) {
+  Widget _buildBookingCard(BuildContext context, WidgetRef ref, Map<String, dynamic> booking) {
+    final state = ref.watch(adminDashboardNotifierProvider);
+    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
     final bookingId = booking['id'] as String? ?? '';
     final trainerName = booking['trainerName'] as String? ?? 'Unknown';
     final status = booking['status'] as String? ?? 'pending';
@@ -124,17 +124,12 @@ class BookingsTab extends GetView<AdminDashboardController> {
             Row(
               children: [
                 Expanded(
-                  child: Obx(
-                    () => AdminActionButton(
-                      label: 'Cancel',
-                      icon: Icons.close_rounded,
-                      isDestructive: true,
-                      isLoading: controller.actionLoading.value,
-                      onPressed:
-                          bookingId.isNotEmpty
-                              ? () => _showCancelDialog(context, bookingId)
-                              : null,
-                    ),
+                  child: AdminActionButton(
+                    label: 'Cancel',
+                    icon: Icons.close_rounded,
+                    isDestructive: true,
+                    isLoading: state.isActionLoading,
+                    onPressed: bookingId.isNotEmpty ? () => _showCancelDialog(context, ref, bookingId) : null,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -143,10 +138,7 @@ class BookingsTab extends GetView<AdminDashboardController> {
                     label: 'Reassign',
                     icon: Icons.type_specimen_rounded,
                     isOutlined: true,
-                    onPressed:
-                        bookingId.isNotEmpty
-                            ? () => _showReassignDialog(context, bookingId)
-                            : null,
+                    onPressed: bookingId.isNotEmpty ? () => _showReassignDialog(context, ref, bookingId) : null,
                   ),
                 ),
               ],
@@ -156,86 +148,76 @@ class BookingsTab extends GetView<AdminDashboardController> {
     );
   }
 
-  void _showCancelDialog(BuildContext context, String bookingId) {
+  void _showCancelDialog(BuildContext context, WidgetRef ref, String bookingId) {
+    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
     final reasonController = TextEditingController();
-    Get.defaultDialog(
-      title: 'Cancel Booking',
-      titleStyle: GoogleFonts.dmSans(
-        fontSize: 18,
-        fontWeight: FontWeight.w700,
-        color: Colors.white,
-      ),
-      backgroundColor: const Color(0xFF1A0330),
-      radius: 16,
-      content: TextField(
-        controller: reasonController,
-        maxLines: 3,
-        decoration: InputDecoration(
-          hintText: 'Cancellation reason...',
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-          filled: true,
-          fillColor: Colors.white.withOpacity(0.05),
-        ),
-      ),
-      actions: [
-        AdminActionButton(label: 'Keep', isOutlined: true, onPressed: Get.back),
-        const SizedBox(width: 8),
-        Obx(
-          () => AdminActionButton(
-            label: 'Cancel',
-            isDestructive: true,
-            isLoading: controller.actionLoading.value,
-            onPressed: () {
-              controller.cancelBooking(bookingId, reasonController.text);
-              Get.back();
-            },
-          ),
-        ),
-      ],
-    );
+     showDialog<void>(
+       context: context,
+       builder: (context) => AlertDialog(
+         backgroundColor: const Color(0xFF1A0330),
+         title: Text('Cancel Booking', style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
+         content: TextField(
+           controller: reasonController,
+           maxLines: 3,
+           decoration: InputDecoration(hintText: 'Cancellation reason...', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)), filled: true, fillColor: Colors.white.withOpacity(0.05)),
+         ),
+         actions: [
+           AdminActionButton(label: 'Keep', isOutlined: true, onPressed: () => Navigator.of(context).pop()),
+           const SizedBox(width: 8),
+           Consumer(builder: (context, ref, _) {
+             final isLoading = ref.watch(adminDashboardNotifierProvider).isActionLoading;
+             return AdminActionButton(
+               label: 'Cancel',
+               isDestructive: true,
+               isLoading: isLoading,
+               onPressed: () {
+                 ref.read(adminDashboardNotifierProvider.notifier).cancelBooking(bookingId, reasonController.text);
+                 Navigator.of(context).pop();
+               },
+             );
+           }),
+         ],
+       ),
+     );
   }
 
-  void _showReassignDialog(BuildContext context, String bookingId) {
+  void _showReassignDialog(BuildContext context, WidgetRef ref, String bookingId) {
+    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
     final trainerIdController = TextEditingController();
-    Get.defaultDialog(
-      title: 'Reassign Booking',
-      backgroundColor: const Color(0xFF1A0330),
-      radius: 16,
-      content: TextField(
-        controller: trainerIdController,
-        decoration: InputDecoration(
-          hintText: 'New Trainer ID...',
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-          filled: true,
-          fillColor: Colors.white.withOpacity(0.05),
-        ),
-      ),
-      actions: [
-        AdminActionButton(
-          label: 'Cancel',
-          isOutlined: true,
-          onPressed: Get.back,
-        ),
-        const SizedBox(width: 8),
-        AdminActionButton(
-          label: 'Reassign',
-          onPressed: () {
-            if (trainerIdController.text.isNotEmpty) {
-              controller.reassignBooking(bookingId, trainerIdController.text);
-              Get.back();
-            }
-          },
-        ),
-      ],
-    );
+     showDialog<void>(
+       context: context,
+       builder: (context) => AlertDialog(
+         backgroundColor: const Color(0xFF1A0330),
+         title: Text('Reassign Booking', style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
+         content: TextField(
+           controller: trainerIdController,
+           decoration: InputDecoration(hintText: 'New Trainer ID...', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)), filled: true, fillColor: Colors.white.withOpacity(0.05)),
+         ),
+         actions: [
+           AdminActionButton(label: 'Cancel', isOutlined: true, onPressed: () => Navigator.of(context).pop()),
+           const SizedBox(width: 8),
+           AdminActionButton(
+             label: 'Reassign',
+             onPressed: () {
+               if (trainerIdController.text.isNotEmpty) {
+                 ref.read(adminDashboardNotifierProvider.notifier).reassignBooking(bookingId, trainerIdController.text);
+                 Navigator.of(context).pop();
+               }
+             },
+           ),
+         ],
+       ),
+     );
   }
 }
 
-class FinanceTab extends GetView<AdminDashboardController> {
+class FinanceTab extends ConsumerWidget {
   const FinanceTab({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(adminDashboardNotifierProvider);
+    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
     return DefaultTabController(
       length: 2,
       child: Column(
@@ -248,7 +230,7 @@ class FinanceTab extends GetView<AdminDashboardController> {
           ),
           Expanded(
             child: TabBarView(
-              children: [_buildPayoutsTab(), _buildRefundsTab()],
+              children: [_buildPayoutsTab(ref), _buildRefundsTab(ref)],
             ),
           ),
         ],
@@ -256,158 +238,143 @@ class FinanceTab extends GetView<AdminDashboardController> {
     );
   }
 
-  Widget _buildPayoutsTab() {
-    return Obx(() {
-      if (controller.loadingFinance.value) {
-        return Center(child: CircularProgressIndicator(color: kNeon));
-      }
-
-      if (controller.payouts.isEmpty) {
-        return EmptyStateWidget(
-          title: 'No Payouts',
-          message: 'No payout requests',
-          icon: Icons.account_balance_rounded,
-        );
-      }
-
-      return ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: controller.payouts.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 8),
-        itemBuilder: (context, index) {
-          final payout = controller.payouts[index];
-          final status = payout['status'] as String? ?? 'pending';
-          final amount = payout['amount'] as num? ?? 0;
-
-          return Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: Colors.white.withOpacity(0.08),
-              border: Border.all(color: Colors.white.withOpacity(0.12)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '\$$amount',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: kNeon,
-                      ),
-                    ),
-                    StatusBadge(status),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (status == 'pending')
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Obx(
-                          () => AdminActionButton(
-                            label: 'Approve',
-                            isLoading: controller.actionLoading.value,
-                            onPressed:
-                                () => controller.approvePayout(payout['id']),
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                else if (status == 'approved')
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Obx(
-                          () => AdminActionButton(
-                            label: 'Mark as Paid',
-                            isLoading: controller.actionLoading.value,
-                            onPressed:
-                                () => controller.markPayoutAsPaid(payout['id']),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          );
-        },
+  Widget _buildPayoutsTab(WidgetRef ref) {
+    final state = ref.watch(adminDashboardNotifierProvider);
+    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
+    if (state.isLoading) return Center(child: CircularProgressIndicator(color: kNeon));
+    if (state.payouts.isEmpty) {
+      return EmptyStateWidget(
+        title: 'No Payouts',
+        message: 'No payout requests',
+        icon: Icons.account_balance_rounded,
       );
-    });
-  }
+    }
 
-  Widget _buildRefundsTab() {
-    return Obx(() {
-      if (controller.loadingFinance.value) {
-        return Center(child: CircularProgressIndicator(color: kNeon));
-      }
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: state.payouts.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (context, index) {
+        final payout = state.payouts[index];
+        final status = payout['status'] as String? ?? 'pending';
+        final amount = payout['amount'] as num? ?? 0;
 
-      if (controller.refunds.isEmpty) {
-        return EmptyStateWidget(
-          title: 'No Refunds',
-          message: 'No refund requests',
-          icon: Icons.money_off_rounded,
-        );
-      }
-
-      return ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: controller.refunds.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 8),
-        itemBuilder: (context, index) {
-          final refund = controller.refunds[index];
-          final status = refund['status'] as String? ?? 'pending';
-          final amount = refund['amount'] as num? ?? 0;
-
-          return Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: Colors.white.withOpacity(0.08),
-              border: Border.all(color: Colors.white.withOpacity(0.12)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '\$$amount',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.red,
-                      ),
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            color: Colors.white.withOpacity(0.08),
+            border: Border.all(color: Colors.white.withOpacity(0.12)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '\$$amount',
+                    style: GoogleFonts.dmSans(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: kNeon,
                     ),
-                    StatusBadge(status),
-                  ],
-                ),
-                const SizedBox(height: 10),
+                  ),
+                  StatusBadge(status),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (status == 'pending')
                 Row(
                   children: [
                     Expanded(
-                      child: Obx(
-                        () => AdminActionButton(
-                          label: 'Approve',
-                          isLoading: controller.actionLoading.value,
-                          onPressed: () => controller.approveRefund(refund),
-                        ),
+                      child: AdminActionButton(
+                        label: 'Approve',
+                        isLoading: state.isActionLoading,
+                        onPressed: () => notifier.approvePayout(payout['id']),
+                      ),
+                    ),
+                  ],
+                )
+              else if (status == 'approved')
+                Row(
+                  children: [
+                    Expanded(
+                      child: AdminActionButton(
+                        label: 'Mark as Paid',
+                        isLoading: state.isActionLoading,
+                        onPressed: () => notifier.markPayoutAsPaid(payout['id']),
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
-          );
-        },
-      );
-    });
+            ],
+          ),
+        );
+      },
+    );
   }
-}
+
+  Widget _buildRefundsTab(WidgetRef ref) {
+    final state = ref.watch(adminDashboardNotifierProvider);
+    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
+    if (state.isLoading) return Center(child: CircularProgressIndicator(color: kNeon));
+    if (state.refunds.isEmpty) {
+      return EmptyStateWidget(
+        title: 'No Refunds',
+        message: 'No refund requests',
+        icon: Icons.money_off_rounded,
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: state.refunds.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (context, index) {
+        final refund = state.refunds[index];
+        final status = refund['status'] as String? ?? 'pending';
+        final amount = refund['amount'] as num? ?? 0;
+
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            color: Colors.white.withOpacity(0.08),
+            border: Border.all(color: Colors.white.withOpacity(0.12)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '\$$amount',
+                    style: GoogleFonts.dmSans(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.red,
+                    ),
+                  ),
+                  StatusBadge(status),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: AdminActionButton(
+                      label: 'Approve',
+                      isLoading: state.isActionLoading,
+                      onPressed: () => notifier.approveRefund(refund),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }

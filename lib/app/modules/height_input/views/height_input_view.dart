@@ -1,16 +1,18 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../controllers/height_input_controller.dart';
 import '../../../../config/glass_ui.dart';
 
-class HeightInputView extends GetView<HeightInputController> {
+class HeightInputView extends ConsumerWidget {
   const HeightInputView({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(heightInputControllerProvider);
+    final controller = ref.read(heightInputControllerProvider.notifier);
     return Scaffold(
       backgroundColor: kInk,
       extendBodyBehindAppBar: true,
@@ -56,14 +58,12 @@ class HeightInputView extends GetView<HeightInputController> {
                               (b) => const LinearGradient(
                                 colors: [Colors.white, kNeon],
                               ).createShader(b),
-                          child: Obx(
-                            () => Text(
-                              '${controller.height.value ?? 170}',
-                              style: const TextStyle(
-                                fontSize: 80,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
+                          child: Text(
+                            '${state.height ?? 170}',
+                            style: const TextStyle(
+                              fontSize: 80,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
                             ),
                           ),
                         ),
@@ -86,15 +86,12 @@ class HeightInputView extends GetView<HeightInputController> {
                               enabledThumbRadius: 12,
                             ),
                           ),
-                          child: Obx(
-                            () => Slider(
-                              value:
-                                  (controller.height.value ?? 170).toDouble(),
-                              min: 100,
-                              max: 250,
-                              divisions: 150,
-                              onChanged: (v) => controller.setHeight(v.toInt()),
-                            ),
+                          child: Slider(
+                            value: (state.height ?? 170).toDouble(),
+                            min: 100,
+                            max: 250,
+                            divisions: 150,
+                            onChanged: (v) => controller.setHeight(v.toInt()),
                           ),
                         ),
                         const SizedBox(height: 24),

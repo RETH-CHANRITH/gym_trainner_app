@@ -1,10 +1,29 @@
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../routes/app_router.dart';
 import '../../../services/snackbar_service.dart';
 import '../../../services/user_profile_service.dart';
 
-class FitnessLevelController extends GetxController {
-  var selectedLevel = Rx<String?>(null);
+class FitnessLevelState {
+  const FitnessLevelState({this.selectedLevel});
+
+  final String? selectedLevel;
+
+  FitnessLevelState copyWith({String? selectedLevel}) {
+    return FitnessLevelState(selectedLevel: selectedLevel ?? this.selectedLevel);
+  }
+}
+
+final fitnessLevelControllerProvider =
+    NotifierProvider<FitnessLevelController, FitnessLevelState>(
+      FitnessLevelController.new,
+    );
+
+class FitnessLevelController extends Notifier<FitnessLevelState> {
+  @override
+  FitnessLevelState build() {
+    return const FitnessLevelState();
+  }
 
   final levels = [
     {'id': 'beginner', 'label': 'Beginner', 'description': 'Just starting out'},
@@ -17,18 +36,19 @@ class FitnessLevelController extends GetxController {
   ];
 
   void selectLevel(String level) {
-    selectedLevel.value = level;
+    state = state.copyWith(selectedLevel: level);
   }
 
   void nextStep() {
-    if (selectedLevel.value != null) {
+    final selectedLevel = state.selectedLevel;
+    if (selectedLevel != null) {
       final label =
           levels.firstWhere(
-                (l) => l['id'] == selectedLevel.value,
-                orElse: () => {'label': selectedLevel.value!},
+                (l) => l['id'] == selectedLevel,
+                orElse: () => {'label': selectedLevel},
               )['label']
               as String;
-      Get.find<UserProfileService>().fitnessLevel.value = label;
+      ref.read(userProfileControllerProvider.notifier).setFitnessLevel(label);
       AppRouter.push('/notification-permission');
     } else {
       SnackbarService.show('Error', 'Please select your fitness level');

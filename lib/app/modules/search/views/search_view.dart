@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../routes/app_router.dart';
 import '../../../../config/glass_ui.dart';
 import '../controllers/search_controller.dart' as sc;
@@ -18,11 +18,14 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class SearchView extends GetView<sc.SearchController> {
+class SearchView extends ConsumerWidget {
   const SearchView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(sc.searchControllerProvider);
+    final controller = ref.read(sc.searchControllerProvider.notifier);
+
     return Scaffold(
       backgroundColor: ink,
       body: Stack(
@@ -34,11 +37,11 @@ class SearchView extends GetView<sc.SearchController> {
               children: [
                 _buildHeader(),
                 const SizedBox(height: 16),
-                _buildSearchBar(),
+                _buildSearchBar(ref),
                 const SizedBox(height: 16),
-                _buildSpecialtyChips(),
+                _buildSpecialtyChips(ref),
                 const SizedBox(height: 16),
-                Expanded(child: _buildResults()),
+                Expanded(child: _buildResults(ref)),
               ],
             ),
           ),
@@ -83,9 +86,10 @@ class SearchView extends GetView<sc.SearchController> {
                     fontSize: 24,
                   ),
                 ),
-                Obx(() {
-                  final trainerCount = controller.filtered.length;
-                  final postCount = controller.filteredPosts.length;
+                Consumer(builder: (context, ref, _) {
+                  final state = ref.watch(sc.searchControllerProvider);
+                  final trainerCount = state.filtered.length;
+                  final postCount = state.filteredPosts.length;
                   return Text(
                     '$trainerCount trainers • $postCount posts',
                     style: TextStyle(color: muted, fontSize: 13),
@@ -116,11 +120,11 @@ class SearchView extends GetView<sc.SearchController> {
     );
   }
 
-  Widget _buildSearchBar() {
+  Widget _buildSearchBar(WidgetRef ref) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: TextField(
-        onChanged: controller.setQuery,
+        onChanged: (v) => ref.read(sc.searchControllerProvider.notifier).setQuery(v),
         style: const TextStyle(color: Colors.white),
         decoration: InputDecoration(
           hintText: 'Search by name or specialty…',
@@ -149,99 +153,96 @@ class SearchView extends GetView<sc.SearchController> {
     );
   }
 
-  Widget _buildSpecialtyChips() {
+  Widget _buildSpecialtyChips(WidgetRef ref) {
+    final state = ref.watch(sc.searchControllerProvider);
+    final controller = ref.read(sc.searchControllerProvider.notifier);
     return SizedBox(
       height: 38,
-      child: Obx(() {
-        // Capture value synchronously inside Obx so dependency is registered
-        final activeSpec = controller.selectedSpecialty.value;
-        return ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          scrollDirection: Axis.horizontal,
-          itemCount: controller.specialties.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 8),
-          itemBuilder: (_, i) {
-            final spec = controller.specialties[i];
-            final active = activeSpec == spec;
-            return GestureDetector(
-              onTap: () => controller.setSpecialty(spec),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: active ? neon : card,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: active ? neon : stroke,
-                    width: active ? 2 : 1,
-                  ),
-                ),
-                child: Text(
-                  spec,
-                  style: TextStyle(
-                    color: active ? ink : muted,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        scrollDirection: Axis.horizontal,
+        itemCount: sc.SearchController.specialties.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final spec = sc.SearchController.specialties[i];
+          final active = state.selectedSpecialty == spec;
+          return GestureDetector(
+            onTap: () => controller.setSpecialty(spec),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 8,
+              ),
+              decoration: BoxDecoration(
+                color: active ? neon : card,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: active ? neon : stroke,
+                  width: active ? 2 : 1,
                 ),
               ),
-            );
-          },
-        );
-      }),
+              child: Text(
+                spec,
+                style: TextStyle(
+                  color: active ? ink : muted,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
-  Widget _buildResults() {
-    return Obx(() {
-      final trainers = controller.filtered;
-      final posts = controller.filteredPosts;
+  Widget _buildResults(WidgetRef ref) {
+    final state = ref.watch(sc.searchControllerProvider);
+    final trainers = state.filtered;
+    final posts = state.filteredPosts;
 
-      if (controller.isLoading.value && trainers.isEmpty && posts.isEmpty) {
-        return const Center(child: CircularProgressIndicator(color: neon));
-      }
+    if (state.isLoading && trainers.isEmpty && posts.isEmpty) {
+      return const Center(child: CircularProgressIndicator(color: neon));
+    }
 
-      if (trainers.isEmpty && posts.isEmpty) {
-        return Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(CupertinoIcons.search, color: muted, size: 52),
-              const SizedBox(height: 14),
-              Text(
-                'No trainers or posts match your search',
-                style: TextStyle(color: muted, fontSize: 15),
-              ),
-            ],
-          ),
-        );
-      }
-
-      return ListView.builder(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
-        physics: const BouncingScrollPhysics(),
-        itemCount: trainers.length + posts.length + 2,
-        itemBuilder: (_, i) {
-          if (i == 0) {
-            return _buildSectionTitle('Trainers', trainers.length);
-          }
-
-          final trainerEnd = 1 + trainers.length;
-          if (i < trainerEnd) {
-            return _buildTrainerCard(trainers[i - 1]);
-          }
-
-          if (i == trainerEnd) {
-            return _buildSectionTitle('Trainer Posts', posts.length);
-          }
-
-          return _buildPostCard(posts[i - trainerEnd - 1]);
-        },
+    if (trainers.isEmpty && posts.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(CupertinoIcons.search, color: muted, size: 52),
+            const SizedBox(height: 14),
+            Text(
+              'No trainers or posts match your search',
+              style: TextStyle(color: muted, fontSize: 15),
+            ),
+          ],
+        ),
       );
-    });
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+      physics: const BouncingScrollPhysics(),
+      itemCount: trainers.length + posts.length + 2,
+      itemBuilder: (_, i) {
+        if (i == 0) {
+          return _buildSectionTitle('Trainers', trainers.length);
+        }
+
+        final trainerEnd = 1 + trainers.length;
+        if (i < trainerEnd) {
+          return _buildTrainerCard(ref, trainers[i - 1]);
+        }
+
+        if (i == trainerEnd) {
+          return _buildSectionTitle('Trainer Posts', posts.length);
+        }
+
+        return _buildPostCard(ref, posts[i - trainerEnd - 1]);
+      },
+    );
   }
 
   Widget _buildSectionTitle(String title, int count) {
@@ -264,10 +265,10 @@ class SearchView extends GetView<sc.SearchController> {
     );
   }
 
-  Widget _buildTrainerCard(Map<String, dynamic> t) {
+  Widget _buildTrainerCard(WidgetRef ref, Map<String, dynamic> t) {
     final isAvailable = t['isAvailable'] == true;
     final trainerImage = (t['image'] ?? '').toString();
-    final favSvc = Get.find<FavouritesService>();
+    final favSvc = ProviderContainer().read(favouritesControllerProvider.notifier);
     final trainerName = (t['name'] ?? 'Trainer').toString();
     return GestureDetector(
       onTap: () => AppRouter.push('/trainer-details', extra: t),
@@ -410,7 +411,7 @@ class SearchView extends GetView<sc.SearchController> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Obx(() {
+                Builder(builder: (context) {
                   final isFav = favSvc.isFavourite(trainerName);
                   return GestureDetector(
                     onTap: () => favSvc.toggle(t),
@@ -427,9 +428,7 @@ class SearchView extends GetView<sc.SearchController> {
                         ),
                       ),
                       child: Icon(
-                        isFav
-                            ? CupertinoIcons.heart_fill
-                            : CupertinoIcons.heart,
+                        isFav ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
                         color: isFav ? coral : muted,
                         size: 16,
                       ),
@@ -444,7 +443,7 @@ class SearchView extends GetView<sc.SearchController> {
     );
   }
 
-  Widget _buildPostCard(Map<String, dynamic> post) {
+  Widget _buildPostCard(WidgetRef ref, Map<String, dynamic> post) {
     final trainerName =
         (post['trainerName'] ?? post['authorName'] ?? 'Trainer').toString();
     final title = (post['title'] ?? '').toString().trim();
@@ -462,7 +461,7 @@ class SearchView extends GetView<sc.SearchController> {
             : <String>[];
 
     return GestureDetector(
-      onTap: () => controller.openTrainerFromPost(post),
+      onTap: () => ref.read(sc.searchControllerProvider.notifier).openTrainerFromPost(post),
       child: Container(
         margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(14),

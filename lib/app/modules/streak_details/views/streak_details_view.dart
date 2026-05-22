@@ -28,7 +28,7 @@ class StreakDetailsView extends GetView<StreakDetailsController> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(CupertinoIcons.back, color: Colors.white),
-          onPressed: () => Get.back(),
+          onPressed: () => AppRouter.pop(),
         ),
         centerTitle: true,
         title: const Text(

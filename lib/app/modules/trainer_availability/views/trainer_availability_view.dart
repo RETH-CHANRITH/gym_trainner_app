@@ -15,7 +15,7 @@ class TrainerAvailabilityView extends GetView<TrainerAvailabilityController> {
     return Scaffold(
       backgroundColor: kInk,
       extendBodyBehindAppBar: true,
-      appBar: glassAppBar(title: 'Availability', onBack: () => Get.back()),
+      appBar: glassAppBar(title: 'Availability', onBack: () => AppRouter.pop()),
       body: Stack(
         children: [
           Positioned.fill(child: trainerBackground()),

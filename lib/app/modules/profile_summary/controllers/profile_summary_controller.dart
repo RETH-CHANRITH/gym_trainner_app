@@ -1,11 +1,14 @@
 import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../routes/app_pages.dart';
 import '../../../routes/app_router.dart';
 import '../../../services/snackbar_service.dart';
 import '../../../services/user_profile_service.dart';
 
 class ProfileSummaryController extends GetxController {
-  UserProfileService get profile => Get.find<UserProfileService>();
+  // Access the profile state and controller via Riverpod providers
+  UserProfileState get profile => ProviderContainer().read(userProfileControllerProvider);
+  UserProfileController get profileController => ProviderContainer().read(userProfileControllerProvider.notifier);
   Worker? _profileWorker;
 
   @override
@@ -13,6 +16,7 @@ class ProfileSummaryController extends GetxController {
     super.onInit();
     _profileWorker = everAll(
       [
+        // use state values from Riverpod provider
         profile.name,
         profile.email,
         profile.photoUrl,
@@ -32,7 +36,7 @@ class ProfileSummaryController extends GetxController {
   }
 
   Future<void> changeProfileImage() async {
-    await profile.pickAndUploadProfilePhoto();
+    await profileController.pickAndUploadProfilePhoto();
   }
 
   Future<bool> saveProfile({
@@ -60,7 +64,7 @@ class ProfileSummaryController extends GetxController {
       return false;
     }
 
-    await profile.updateProfile(
+    await profileController.updateProfile(
       fullName: fullName.trim(),
       selectedGender: selectedGender,
       selectedAge: age,

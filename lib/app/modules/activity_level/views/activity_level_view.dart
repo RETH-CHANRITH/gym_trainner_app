@@ -1,17 +1,19 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../controllers/activity_level_controller.dart';
 import '../../../../config/glass_ui.dart';
 
 // ─── Design Tokens (matching home_view) ────────────────────────────────────
-class ActivityLevelView extends GetView<ActivityLevelController> {
+class ActivityLevelView extends ConsumerWidget {
   const ActivityLevelView({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(activityLevelControllerProvider);
+    final controller = ref.read(activityLevelControllerProvider.notifier);
     return Scaffold(
       backgroundColor: kInk,
       extendBodyBehindAppBar: true,
@@ -55,78 +57,72 @@ class ActivityLevelView extends GetView<ActivityLevelController> {
                       itemCount: controller.levels.length,
                       itemBuilder: (context, index) {
                         final level = controller.levels[index];
-                        return Obx(() {
-                          final isSelected =
-                              controller.selectedLevel.value == level['id'];
-                          return GestureDetector(
-                            onTap:
-                                () => controller.selectLevel(
-                                  level['id'] as String,
-                                ),
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: LiquidTile(
-                                selected: isSelected,
-                                accent: kCoral,
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            level['label'] as String,
-                                            style: GoogleFonts.dmSans(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w600,
-                                              color:
-                                                  isSelected
-                                                      ? kCoral
-                                                      : Colors.white,
-                                            ),
+                        final isSelected = state.selectedLevel == level['id'];
+                        return GestureDetector(
+                          onTap: () => controller.selectLevel(level['id'] as String),
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: LiquidTile(
+                              selected: isSelected,
+                              accent: kCoral,
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          level['label'] as String,
+                                          style: GoogleFonts.dmSans(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w600,
+                                            color:
+                                                isSelected
+                                                    ? kCoral
+                                                    : Colors.white,
                                           ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            level['description'] as String,
-                                            style: GoogleFonts.dmSans(
-                                              fontSize: 12,
-                                              color: kMuted,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Container(
-                                      width: 22,
-                                      height: 22,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: isSelected ? kCoral : kMuted,
-                                          width: 2,
                                         ),
-                                        color:
-                                            isSelected
-                                                ? kCoral
-                                                : Colors.transparent,
-                                      ),
-                                      child:
-                                          isSelected
-                                              ? const Icon(
-                                                Icons.check,
-                                                color: kInk,
-                                                size: 14,
-                                              )
-                                              : null,
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          level['description'] as String,
+                                          style: GoogleFonts.dmSans(
+                                            fontSize: 12,
+                                            color: kMuted,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Container(
+                                    width: 22,
+                                    height: 22,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: isSelected ? kCoral : kMuted,
+                                        width: 2,
+                                      ),
+                                      color:
+                                          isSelected
+                                              ? kCoral
+                                              : Colors.transparent,
+                                    ),
+                                    child:
+                                        isSelected
+                                            ? const Icon(
+                                              Icons.check,
+                                              color: kInk,
+                                              size: 14,
+                                            )
+                                            : null,
+                                  ),
+                                ],
                               ),
                             ),
-                          );
-                        });
+                          ),
+                        );
                       },
                     ),
                   ),

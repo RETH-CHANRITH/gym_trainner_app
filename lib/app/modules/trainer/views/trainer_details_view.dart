@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:get/get.dart';
+import '../../../routes/app_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../config/glass_ui.dart';
 import '../controllers/trainer_details_controller.dart';
 import '../../../services/favourites_service.dart';
@@ -17,11 +18,22 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class TrainerDetailsView extends GetView<TrainerDetailsController> {
+class TrainerDetailsView extends ConsumerWidget {
   const TrainerDetailsView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(trainerDetailsControllerProvider);
+    final name = state.trainerName;
+    final spec = state.specialty;
+    final rat = state.rating;
+    final reviews = state.reviewCount;
+    final description = state.bio.trim().isNotEmpty
+        ? state.bio.trim()
+        : '$name is a certified trainer with 10+ years of experience helping clients achieve their fitness goals. Passionate about ${spec.isNotEmpty ? spec.toLowerCase() : 'fitness'}, nutrition, and holistic health.';
+    const int age = 29;
+    const double ht = 1.82;
+
     return Scaffold(
       backgroundColor: ink,
       body: Stack(
@@ -31,50 +43,35 @@ class TrainerDetailsView extends GetView<TrainerDetailsController> {
             bottom: false,
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
-              child: Obx(() {
-                final name = controller.trainerName.value;
-                final spec = controller.specialty.value;
-                final rat = controller.rating.value;
-                final reviews = controller.reviewCount.value;
-                final description =
-                    controller.bio.value.trim().isNotEmpty
-                        ? controller.bio.value.trim()
-                        : '$name is a certified trainer with 10+ years of experience '
-                            'helping clients achieve their fitness goals. Passionate about '
-                            '${spec.isNotEmpty ? spec.toLowerCase() : 'fitness'}, nutrition, and holistic health.';
-                const int age = 29;
-                const double ht = 1.82;
-
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHero(context, name, spec, rat, reviews),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 24),
-                          _buildStatsRow(age, ht, rat, reviews),
-                          const SizedBox(height: 24),
-                          _buildAbout(description),
-                          const SizedBox(height: 20),
-                          _buildCertifications(),
-                          const SizedBox(height: 20),
-                          _buildScheduleSection(),
-                          const SizedBox(height: 20),
-                          _buildRecentPostsSection(),
-                          const SizedBox(height: 24),
-                          _buildActions(context),
-                          const SizedBox(height: 100),
-                        ],
-                      ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHero(context, name, spec, rat, reviews, ref),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 24),
+                        _buildStatsRow(age, ht, rat, reviews),
+                        const SizedBox(height: 24),
+                        _buildAbout(description),
+                        const SizedBox(height: 20),
+                        _buildCertifications(ref),
+                        const SizedBox(height: 20),
+                        _buildScheduleSection(ref),
+                        const SizedBox(height: 20),
+                        _buildRecentPostsSection(ref),
+                        const SizedBox(height: 24),
+                        _buildActions(context, ref),
+                        const SizedBox(height: 100),
+                      ],
                     ),
-                  ],
-                );
-              }),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -89,11 +86,12 @@ class TrainerDetailsView extends GetView<TrainerDetailsController> {
     String specialty,
     double rating,
     int reviewCount,
+    WidgetRef ref,
   ) {
-    final heroUrl =
-        controller.imageUrl.value.isNotEmpty
-            ? controller.imageUrl.value
-            : 'https://randomuser.me/api/portraits/men/${controller.portrait.value}.jpg';
+    final ctrlState = ref.watch(trainerDetailsControllerProvider);
+    final heroUrl = ctrlState.imageUrl.isNotEmpty
+        ? ctrlState.imageUrl
+        : 'https://randomuser.me/api/portraits/men/${ctrlState.portrait}.jpg';
 
     return Stack(
       children: [
@@ -149,20 +147,20 @@ class TrainerDetailsView extends GetView<TrainerDetailsController> {
         Positioned(
           top: 12,
           right: 16,
-          child: Obx(() {
-            final favSvc = Get.find<FavouritesService>();
+          child: Builder(builder: (ctx) {
+            final favSvc = ref.read(favouritesControllerProvider.notifier);
             final trainerMap = {
-              'name': controller.trainerName.value,
-              'specialty': controller.specialty.value,
-              'rating': controller.rating.value,
-              'price': controller.pricePerHour.value,
-              'sessions': controller.sessions.value,
-              'portrait': controller.portrait.value,
-              'available': controller.isAvailable.value,
-              'isAvailable': controller.isAvailable.value,
-              'image': controller.imageUrl.value,
+              'name': ctrlState.trainerName,
+              'specialty': ctrlState.specialty,
+              'rating': ctrlState.rating,
+              'price': ctrlState.pricePerHour,
+              'sessions': ctrlState.sessions,
+              'portrait': ctrlState.portrait,
+              'available': ctrlState.isAvailable,
+              'isAvailable': ctrlState.isAvailable,
+              'image': ctrlState.imageUrl,
             };
-            final isFav = favSvc.isFavourite(controller.trainerName.value);
+            final isFav = favSvc.isFavourite(ctrlState.trainerName);
             return GestureDetector(
               onTap: () => favSvc.toggle(trainerMap),
               child: Container(
@@ -201,19 +199,14 @@ class TrainerDetailsView extends GetView<TrainerDetailsController> {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: controller.isAvailable.value ? neon : raised,
+                        color: ctrlState.isAvailable ? neon : raised,
                         borderRadius: BorderRadius.circular(7),
-                        border:
-                            controller.isAvailable.value
-                                ? null
-                                : Border.all(color: stroke),
+                        border: ctrlState.isAvailable ? null : Border.all(color: stroke),
                       ),
                       child: Text(
-                        controller.isAvailable.value
-                            ? 'Available'
-                            : 'Unavailable',
+                        ctrlState.isAvailable ? 'Available' : 'Unavailable',
                         style: TextStyle(
-                          color: controller.isAvailable.value ? ink : muted,
+                          color: ctrlState.isAvailable ? ink : muted,
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
                         ),
@@ -365,9 +358,10 @@ class TrainerDetailsView extends GetView<TrainerDetailsController> {
   }
 
   // ── Certifications ────────────────────────────────────────────────────────
-  Widget _buildCertifications() {
-    final dynamicSpecializations = controller.specializations.toList();
-    final dynamicLanguages = controller.languages.toList();
+  Widget _buildCertifications(WidgetRef ref) {
+    final ctrlState = ref.watch(trainerDetailsControllerProvider);
+    final dynamicSpecializations = ctrlState.specializations.toList();
+    final dynamicLanguages = ctrlState.languages.toList();
 
     final certs = [
       {
@@ -451,9 +445,10 @@ class TrainerDetailsView extends GetView<TrainerDetailsController> {
   }
 
   // ── Schedule ──────────────────────────────────────────────────────────────
-  Widget _buildScheduleSection() {
+  Widget _buildScheduleSection(WidgetRef ref) {
+    final ctrlState = ref.watch(trainerDetailsControllerProvider);
     final dayOrder = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    final dynamicMap = controller.availability;
+    final dynamicMap = ctrlState.availability;
 
     final schedule =
         dayOrder.map((day) {
@@ -543,157 +538,153 @@ class TrainerDetailsView extends GetView<TrainerDetailsController> {
     );
   }
 
-  Widget _buildRecentPostsSection() {
-    return Obx(() {
-      final posts = controller.recentPosts;
-      if (posts.isEmpty) {
-        return const SizedBox.shrink();
-      }
+  Widget _buildRecentPostsSection(WidgetRef ref) {
+    final ctrlState = ref.watch(trainerDetailsControllerProvider);
+    final posts = ctrlState.recentPosts;
+    if (posts.isEmpty) return const SizedBox.shrink();
 
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Recent Posts',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Recent Posts',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
           ),
-          const SizedBox(height: 12),
-          ...posts.take(3).map((post) {
-            final title = (post['title'] ?? '').toString();
-            final caption = (post['caption'] ?? '').toString();
-            final imageUrl = (post['imageUrl'] ?? '').toString();
-            final category = (post['category'] ?? 'Workout').toString();
+        ),
+        const SizedBox(height: 12),
+        ...posts.take(3).map((post) {
+          final title = (post['title'] ?? '').toString();
+          final caption = (post['caption'] ?? '').toString();
+          final imageUrl = (post['imageUrl'] ?? '').toString();
+          final category = (post['category'] ?? 'Workout').toString();
 
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: card,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: stroke),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: sky.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            category,
-                            style: const TextStyle(
-                              color: sky,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (title.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                    if (caption.isNotEmpty) ...[
-                      const SizedBox(height: 5),
-                      Text(
-                        caption,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.72),
-                          fontSize: 12,
-                          height: 1.45,
-                        ),
-                      ),
-                    ],
-                    if (imageUrl.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: CachedNetworkImage(
-                          imageUrl: imageUrl,
-                          height: 120,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          memCacheWidth: 720,
-                          memCacheHeight: 240,
-                          fadeInDuration: const Duration(milliseconds: 120),
-                          errorWidget:
-                              (_, __, ___) => Container(
-                                height: 120,
-                                color: raised,
-                                alignment: Alignment.center,
-                                child: const Icon(
-                                  CupertinoIcons.photo,
-                                  color: Colors.white54,
-                                  size: 24,
-                                ),
-                              ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: card,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: stroke),
               ),
-            );
-          }),
-        ],
-      );
-    });
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: sky.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          category,
+                          style: const TextStyle(
+                            color: sky,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (title.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                  if (caption.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      caption,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.72),
+                        fontSize: 12,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                  if (imageUrl.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: CachedNetworkImage(
+                        imageUrl: imageUrl,
+                        height: 120,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        memCacheWidth: 720,
+                        memCacheHeight: 240,
+                        fadeInDuration: const Duration(milliseconds: 120),
+                        errorWidget: (_, __, ___) => Container(
+                          height: 120,
+                          color: raised,
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            CupertinoIcons.photo,
+                            color: Colors.white54,
+                            size: 24,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        }),
+      ],
+    );
   }
 
   // ── Actions ───────────────────────────────────────────────────────────────
-  Widget _buildActions(BuildContext context) {
+  Widget _buildActions(BuildContext context, WidgetRef ref) {
+    final ctrlState = ref.watch(trainerDetailsControllerProvider);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         // Book button
         GestureDetector(
-          onTap:
-              controller.isAvailable.value
-                  ? () => Get.toNamed(
+          onTap: ctrlState.isAvailable
+              ? () => AppRouter.push(
                     '/book-session',
-                    arguments: {
-                      'name': controller.trainerName.value,
-                      'specialty': controller.specialty.value,
-                      'portrait': controller.portrait.value,
-                      'price': controller.pricePerHour.value,
+                    extra: {
+                      'name': ctrlState.trainerName,
+                      'specialty': ctrlState.specialty,
+                      'portrait': ctrlState.portrait,
+                      'price': ctrlState.pricePerHour,
                     },
                   )
-                  : null,
+              : null,
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 16),
             decoration: BoxDecoration(
-              color: controller.isAvailable.value ? neon : raised,
+              color: ctrlState.isAvailable ? neon : raised,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Center(
               child: Text(
-                controller.isAvailable.value ? 'Book a Session' : 'Unavailable',
+                ctrlState.isAvailable ? 'Book a Session' : 'Unavailable',
                 style: TextStyle(
-                  color: controller.isAvailable.value ? ink : muted,
+                  color: ctrlState.isAvailable ? ink : muted,
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                 ),

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../routes/app_router.dart';
 import '../../../../config/glass_ui.dart';
-import '../controllers/wallet_controller.dart';
+import '../controllers/wallet_controller.dart' as wc;
 
 // ─── Design Tokens ──────────────────────────────────────────────────────────
 const Color ink = Color(0xFF0A0A0F);
@@ -17,11 +17,14 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class WalletScreen extends GetView<WalletController> {
+class WalletScreen extends ConsumerWidget {
   const WalletScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(wc.walletControllerProvider);
+    final controller = ref.read(wc.walletControllerProvider.notifier);
+
     return Scaffold(
       backgroundColor: ink,
       body: Stack(
@@ -29,93 +32,26 @@ class WalletScreen extends GetView<WalletController> {
           Positioned.fill(child: trainerBackground()),
           SafeArea(
             bottom: false,
-            child: Obx(
-              () => ListView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(0, 0, 0, 100),
-                children: [
-                  _buildHeader(),
-                  const SizedBox(height: 24),
-                  _buildBalanceCard(),
-                  const SizedBox(height: 24),
-                  _buildQuickActions(context),
-                  const SizedBox(height: 28),
-                  _buildTransactionList(),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 24, 0),
-      child: Row(
-        children: [
-          // ← Back arrow
-          GestureDetector(
-            onTap: () => AppRouter.pop(),
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: raised,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: stroke),
-              ),
-              child: const Icon(
-                CupertinoIcons.chevron_left,
-                color: Colors.white,
-                size: 18,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: ListView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(0, 0, 0, 100),
               children: [
-                const Text(
-                  'My Wallet',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 22,
-                  ),
-                ),
-                Text(
-                  'Manage your funds',
-                  style: TextStyle(color: muted, fontSize: 12),
-                ),
+                _buildHeader(),
+                const SizedBox(height: 24),
+                _buildBalanceCard(state),
+                const SizedBox(height: 20),
+                _buildQuickActions(context, ref),
+                const SizedBox(height: 20),
+                _buildTransactionList(state),
               ],
             ),
           ),
-          GestureDetector(
-            onTap: () => AppRouter.push('/notifications'),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: card,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: stroke),
-              ),
-              child: const Icon(
-                CupertinoIcons.bell,
-                color: Colors.white,
-                size: 20,
-              ),
-            ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildBalanceCard() {
+  Widget _buildBalanceCard(wc.WalletState state) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Container(
@@ -158,7 +94,7 @@ class WalletScreen extends GetView<WalletController> {
             ),
             const SizedBox(height: 16),
             Text(
-              '\$${controller.balance.value.toStringAsFixed(2)}',
+              '\$${state.balance.toStringAsFixed(2)}',
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w800,
@@ -178,7 +114,7 @@ class WalletScreen extends GetView<WalletController> {
               children: [
                 _miniStat(
                   'Spent this month',
-                  '\$${controller.spentThisMonth.value.toStringAsFixed(0)}',
+                  '\$${state.spentThisMonth.toStringAsFixed(0)}',
                 ),
                 Container(
                   width: 1,
@@ -188,7 +124,7 @@ class WalletScreen extends GetView<WalletController> {
                 ),
                 _miniStat(
                   'Total sessions',
-                  '${controller.totalSessions.value}',
+                  '${state.totalSessions}',
                 ),
                 Container(
                   width: 1,
@@ -196,7 +132,7 @@ class WalletScreen extends GetView<WalletController> {
                   color: stroke,
                   margin: const EdgeInsets.symmetric(horizontal: 16),
                 ),
-                _miniStat('Top-ups', '${controller.topUps.value}'),
+                _miniStat('Top-ups', '${state.topUps}'),
               ],
             ),
           ],
@@ -222,25 +158,25 @@ class WalletScreen extends GetView<WalletController> {
     );
   }
 
-  Widget _buildQuickActions(BuildContext context) {
+  Widget _buildQuickActions(BuildContext context, WidgetRef ref) {
     final actions = [
       {
         'label': 'Deposit',
         'icon': CupertinoIcons.plus,
         'color': neon,
-        'onTap': () => _showAddFundsSheet(),
+        'onTap': () => _showAddFundsSheet(context, ref),
       },
       {
         'label': 'Withdraw',
         'icon': CupertinoIcons.arrow_up,
         'color': sky,
-        'onTap': () => _showWithdrawSheet(),
+        'onTap': () => _showWithdrawSheet(context, ref),
       },
       {
         'label': 'Pay',
         'icon': CupertinoIcons.qrcode,
         'color': lilac,
-        'onTap': () => _showPaySheet(),
+        'onTap': () => _showPaySheet(context),
       },
       {
         'label': 'History',
@@ -307,7 +243,7 @@ class WalletScreen extends GetView<WalletController> {
     );
   }
 
-  Widget _buildTransactionList() {
+  Widget _buildTransactionList(wc.WalletState state) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
@@ -339,7 +275,7 @@ class WalletScreen extends GetView<WalletController> {
             ],
           ),
           const SizedBox(height: 14),
-          ...controller.transactions.map((t) => _buildTxRow(t)),
+          ...state.transactions.map((t) => _buildTxRow(t)),
         ],
       ),
     );
@@ -407,10 +343,13 @@ class WalletScreen extends GetView<WalletController> {
   }
 
   // ─── Add Funds Sheet ────────────────────────────────────────────────────
-  void _showAddFundsSheet() {
+  void _showAddFundsSheet(BuildContext context, WidgetRef ref) {
     final amounts = [50, 100, 200, 500];
-    Get.bottomSheet(
-      Container(
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => Container(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
         decoration: const BoxDecoration(
           color: card,
@@ -457,9 +396,9 @@ class WalletScreen extends GetView<WalletController> {
                       .map(
                         (amt) => GestureDetector(
                           onTap: () {
-                            AppRouter.pop();
-                            controller.addFunds(amt.toDouble());
-                          },
+                                AppRouter.pop();
+                                ref.read(wc.walletControllerProvider.notifier).addFunds(amt.toDouble());
+                              },
                           child: Container(
                             decoration: BoxDecoration(
                               color: neon.withOpacity(0.10),
@@ -484,15 +423,17 @@ class WalletScreen extends GetView<WalletController> {
           ],
         ),
       ),
-      isScrollControlled: true,
     );
   }
 
   // ─── Withdraw Sheet ──────────────────────────────────────────────────────
-  void _showWithdrawSheet() {
+  void _showWithdrawSheet(BuildContext context, WidgetRef ref) {
     final amounts = [50, 100, 150, 200];
-    Get.bottomSheet(
-      Container(
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => Container(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
         decoration: const BoxDecoration(
           color: card,
@@ -522,12 +463,13 @@ class WalletScreen extends GetView<WalletController> {
               ),
             ),
             const SizedBox(height: 6),
-            Obx(
-              () => Text(
-                'Available: \$${controller.balance.value.toStringAsFixed(2)}',
+            Builder(builder: (_) {
+              final state = ref.watch(wc.walletControllerProvider);
+              return Text(
+                'Available: \$${state.balance.toStringAsFixed(2)}',
                 style: TextStyle(color: muted, fontSize: 13),
-              ),
-            ),
+              );
+            }),
             const SizedBox(height: 20),
             GridView.count(
               crossAxisCount: 2,
@@ -540,9 +482,9 @@ class WalletScreen extends GetView<WalletController> {
                   amounts
                       .map(
                         (amt) => GestureDetector(
-                          onTap: () {
+                            onTap: () {
                             AppRouter.pop();
-                            controller.withdraw(amt.toDouble());
+                            ref.read(wc.walletControllerProvider.notifier).withdraw(amt.toDouble());
                           },
                           child: Container(
                             decoration: BoxDecoration(
@@ -573,67 +515,32 @@ class WalletScreen extends GetView<WalletController> {
   }
 
   // ─── Pay / QR Sheet ──────────────────────────────────────────────────────
-  void _showPaySheet() {
-    Get.bottomSheet(
-      Container(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
-        decoration: const BoxDecoration(
-          color: card,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: stroke,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Pay via QR',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Let your trainer scan this to collect payment.',
-              style: TextStyle(color: muted, fontSize: 13),
-            ),
-            const SizedBox(height: 24),
-            Container(
-              width: 180,
-              height: 180,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: const Center(
-                child: Icon(
-                  CupertinoIcons.qrcode,
-                  size: 130,
-                  color: Colors.black,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'gymtrainer.app/pay/user123',
-              style: TextStyle(color: muted, fontSize: 12),
-            ),
-            const SizedBox(height: 24),
-          ],
-        ),
-      ),
+  void _showPaySheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
       isScrollControlled: true,
+      backgroundColor: card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: stroke, borderRadius: BorderRadius.circular(2)))),
+              const SizedBox(height: 20),
+              const Text('Pay via QR', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Text('Let your trainer scan this to collect payment.', style: TextStyle(color: muted, fontSize: 13)),
+              const SizedBox(height: 24),
+              Container(width: 180, height: 180, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)), child: const Center(child: Icon(CupertinoIcons.qrcode, size: 130, color: Colors.black))),
+              const SizedBox(height: 14),
+              Text('gymtrainer.app/pay/user123', style: TextStyle(color: muted, fontSize: 12)),
+              const SizedBox(height: 24),
+            ],
+          ),
+        );
+      },
     );
   }
 }

@@ -1,57 +1,141 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart' as fa;
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'snackbar_service.dart';
 
-class UserProfileService extends GetxService {
+class UserProfileState {
+  const UserProfileState({
+    this.name,
+    this.email,
+    this.photoUrl,
+    this.isUploadingPhoto = false,
+    this.gender,
+    this.age,
+    this.weight,
+    this.height,
+    this.fitnessGoal,
+    this.activityLevel,
+    this.fitnessLevel,
+  });
+
+  final String? name;
+  final String? email;
+  final String? photoUrl;
+  final bool isUploadingPhoto;
+  final String? gender;
+  final int? age;
+  final int? weight;
+  final int? height;
+  final String? fitnessGoal;
+  final String? activityLevel;
+  final String? fitnessLevel;
+
+  UserProfileState copyWith({
+    String? name,
+    String? email,
+    String? photoUrl,
+    bool? isUploadingPhoto,
+    String? gender,
+    int? age,
+    int? weight,
+    int? height,
+    String? fitnessGoal,
+    String? activityLevel,
+    String? fitnessLevel,
+  }) {
+    return UserProfileState(
+      name: name ?? this.name,
+      email: email ?? this.email,
+      photoUrl: photoUrl ?? this.photoUrl,
+      isUploadingPhoto: isUploadingPhoto ?? this.isUploadingPhoto,
+      gender: gender ?? this.gender,
+      age: age ?? this.age,
+      weight: weight ?? this.weight,
+      height: height ?? this.height,
+      fitnessGoal: fitnessGoal ?? this.fitnessGoal,
+      activityLevel: activityLevel ?? this.activityLevel,
+      fitnessLevel: fitnessLevel ?? this.fitnessLevel,
+    );
+  }
+}
+
+final userProfileControllerProvider =
+    NotifierProvider<UserProfileController, UserProfileState>(
+      UserProfileController.new,
+    );
+
+class UserProfileController extends Notifier<UserProfileState> {
   final _auth = fa.FirebaseAuth.instance;
   final _picker = ImagePicker();
   SupabaseClient? _supabase;
   StreamSubscription<fa.User?>? _authSub;
 
-  final name = 'User'.obs;
-  final email = ''.obs;
-  final photoUrl = ''.obs;
-  final isUploadingPhoto = false.obs;
-
-  final gender = 'Male'.obs;
-  final age = 25.obs;
-  final weight = 70.obs;
-  final height = 170.obs;
-  final fitnessGoal = 'Muscle Gain'.obs;
-  final activityLevel = 'Moderately Active'.obs;
-  final fitnessLevel = 'Intermediate'.obs;
-
-  Future<UserProfileService> init() async {
-    _applyAuthUser(_auth.currentUser);
-    _authSub = _auth.authStateChanges().listen(_applyAuthUser);
-    return this;
+  @override
+  UserProfileState build() {
+    _authSub ??= _auth.authStateChanges().listen(_applyAuthUser);
+    ref.onDispose(() => _authSub?.cancel());
+    return _stateForUser(_auth.currentUser);
   }
 
-  void _applyAuthUser(fa.User? user) {
+  UserProfileState _stateForUser(fa.User? user) {
     if (user == null) {
-      email.value = '';
-      photoUrl.value = '';
-      if (name.value.trim().isEmpty) {
-        name.value = 'User';
-      }
-      return;
+      return const UserProfileState();
     }
 
     final display = user.displayName?.trim() ?? '';
     final mail = user.email?.trim() ?? '';
+    final resolvedName =
+        display.isNotEmpty
+            ? display
+            : (mail.isNotEmpty ? mail.split('@').first : null);
 
-    if (display.isNotEmpty) {
-      name.value = display;
-    } else if (mail.isNotEmpty) {
-      name.value = mail.split('@').first;
-    }
+    return UserProfileState(
+      name: resolvedName,
+      email: mail.isEmpty ? null : mail,
+      photoUrl:
+          user.photoURL?.trim().isNotEmpty == true ? user.photoURL!.trim() : null,
+    );
+  }
 
-    email.value = mail;
-    photoUrl.value = user.photoURL?.trim() ?? '';
+  void _applyAuthUser(fa.User? user) {
+    final next = _stateForUser(user);
+    state = state.copyWith(
+      name: next.name,
+      email: next.email,
+      photoUrl: next.photoUrl,
+    );
+  }
+
+  void setGender(String gender) {
+    state = state.copyWith(gender: gender);
+  }
+
+  void setAge(int age) {
+    state = state.copyWith(age: age);
+  }
+
+  void setWeight(int weight) {
+    state = state.copyWith(weight: weight);
+  }
+
+  void setHeight(int height) {
+    state = state.copyWith(height: height);
+  }
+
+  void setFitnessGoal(String fitnessGoal) {
+    state = state.copyWith(fitnessGoal: fitnessGoal);
+  }
+
+  void setActivityLevel(String activityLevel) {
+    state = state.copyWith(activityLevel: activityLevel);
+  }
+
+  void setFitnessLevel(String fitnessLevel) {
+    state = state.copyWith(fitnessLevel: fitnessLevel);
   }
 
   Future<void> updateProfile({
@@ -64,14 +148,16 @@ class UserProfileService extends GetxService {
     required String selectedActivity,
     required String selectedFitness,
   }) async {
-    name.value = fullName;
-    gender.value = selectedGender;
-    age.value = selectedAge;
-    weight.value = selectedWeight;
-    height.value = selectedHeight;
-    fitnessGoal.value = selectedGoal;
-    activityLevel.value = selectedActivity;
-    fitnessLevel.value = selectedFitness;
+    state = state.copyWith(
+      name: fullName,
+      gender: selectedGender,
+      age: selectedAge,
+      weight: selectedWeight,
+      height: selectedHeight,
+      fitnessGoal: selectedGoal,
+      activityLevel: selectedActivity,
+      fitnessLevel: selectedFitness,
+    );
 
     final current = _auth.currentUser;
     if (current != null &&
@@ -111,7 +197,7 @@ class UserProfileService extends GetxService {
       return false;
     }
 
-    isUploadingPhoto.value = true;
+    state = state.copyWith(isUploadingPhoto: true);
     try {
       final bytes = await picked.readAsBytes();
       final ext = picked.path.split('.').last.toLowerCase();
@@ -132,14 +218,14 @@ class UserProfileService extends GetxService {
 
       final publicUrl = client.storage.from('images').getPublicUrl(path);
       await current.updatePhotoURL(publicUrl);
-      photoUrl.value = publicUrl;
+      state = state.copyWith(photoUrl: publicUrl);
       SnackbarService.show('Updated', 'Profile image updated successfully.');
       return true;
     } catch (_) {
       SnackbarService.show('Upload failed', 'Could not upload profile image.');
       return false;
     } finally {
-      isUploadingPhoto.value = false;
+      state = state.copyWith(isUploadingPhoto: false);
     }
   }
 
@@ -166,11 +252,5 @@ class UserProfileService extends GetxService {
     } catch (_) {
       return null;
     }
-  }
-
-  @override
-  void onClose() {
-    _authSub?.cancel();
-    super.onClose();
   }
 }

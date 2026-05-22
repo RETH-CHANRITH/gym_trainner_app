@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
 import '../../../../config/glass_ui.dart';
+import '../../../routes/app_router.dart';
 
 // ─── Design Tokens ─────────────────────────────────────────────────────────
 const Color ink = Color(0xFF0A0A0F);
@@ -331,7 +332,7 @@ class _MessagingScreenState extends State<MessagingScreen> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(20),
-            onTap: () => Get.toNamed('/message-screen', arguments: conv),
+            onTap: () => AppRouter.push('/message-screen', extra: conv),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Row(

@@ -8,11 +8,7 @@ import '../controllers/splash_controller.dart';
 class SplashBinding extends Bindings {
   @override
   void dependencies() {
-    final bootstrap =
-        Get.isRegistered<AppBootstrapService>()
-            ? Get.find<AppBootstrapService>()
-            : Get.put<AppBootstrapService>(AppBootstrapService());
+    final bootstrap = AppBootstrapService();
     unawaited(bootstrap.run());
-    Get.put<SplashController>(SplashController(bootstrap: bootstrap));
   }
 }

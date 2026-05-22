@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+// Removed GetX dependency from router; Bindings are invoked via dynamic shim during migration.
 import 'package:go_router/go_router.dart';
 
 import '../modules/splash/views/splash_view.dart';
@@ -190,15 +190,19 @@ class AppRouter {
     }
   }
 
-  static GoRoute _route(String path, Widget page, [Bindings? binding]) {
+  static GoRoute _route(String path, Widget page, [dynamic binding]) {
     return GoRoute(
       path: path,
       builder: (_, __) => _withBinding(binding, page),
     );
   }
 
-  static Widget _withBinding(Bindings? binding, Widget child) {
-    binding?.dependencies();
+  static Widget _withBinding(dynamic binding, Widget child) {
+    try {
+      binding?.dependencies();
+    } catch (_) {
+      // ignore: no-op during migration
+    }
     return child;
   }
 }

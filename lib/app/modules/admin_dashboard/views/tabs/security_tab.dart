@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../../config/glass_ui.dart';
-import '../../controllers/admin_dashboard_controller.dart';
+import '../../controllers/admin_dashboard_notifier.dart';
 import '../components/admin_components.dart';
 
-class SecurityTab extends GetView<AdminDashboardController> {
+class SecurityTab extends ConsumerWidget {
   const SecurityTab({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(adminDashboardNotifierProvider);
+    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
     return Column(
       children: [
         Padding(
@@ -17,35 +20,32 @@ class SecurityTab extends GetView<AdminDashboardController> {
           child: AdminActionButton(
             label: 'Refresh Audit Logs',
             icon: Icons.refresh_rounded,
-            onPressed: () => controller.loadAuditLogs(),
+            onPressed: () => notifier.loadAuditLogs(),
             width: double.infinity,
           ),
         ),
         Expanded(
-          child: Obx(() {
-            if (controller.auditLogs.isEmpty) {
+          child: () {
+            if (state.auditLogs.isEmpty) {
               return EmptyStateWidget(
                 title: 'No Audit Logs',
                 message: 'No administrative actions recorded yet',
                 icon: Icons.history_rounded,
               );
             }
-
             return ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              itemCount: controller.auditLogs.length,
+              itemCount: state.auditLogs.length,
               separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder:
-                  (context, index) =>
-                      _buildAuditLogCard(context, controller.auditLogs[index]),
+              itemBuilder: (context, index) => _buildAuditLogCard(context, ref, state.auditLogs[index]),
             );
-          }),
+          }(),
         ),
       ],
     );
   }
 
-  Widget _buildAuditLogCard(BuildContext context, Map<String, dynamic> log) {
+  Widget _buildAuditLogCard(BuildContext context, WidgetRef ref, Map<String, dynamic> log) {
     final action = log['action'] as String? ?? 'unknown';
     final actorId = log['actorId'] as String? ?? 'system';
     final target = log['target'] as String? ?? log['targetId'] ?? 'N/A';
@@ -111,9 +111,9 @@ class SecurityTab extends GetView<AdminDashboardController> {
             ],
           ),
           const SizedBox(height: 10),
-          if (log['before'] != null || log['after'] != null)
+            if (log['before'] != null || log['after'] != null)
             GestureDetector(
-              onTap: () => _showLogDetails(context, log),
+              onTap: () => _showLogDetails(context, ref, log),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 decoration: BoxDecoration(
@@ -190,108 +190,61 @@ class SecurityTab extends GetView<AdminDashboardController> {
     return id;
   }
 
-  void _showLogDetails(BuildContext context, Map<String, dynamic> log) {
-    Get.bottomSheet(
-      Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A0330),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border(
-            top: BorderSide(color: Colors.white.withOpacity(0.12)),
-          ),
-        ),
-        padding: const EdgeInsets.all(20),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Audit Log Details',
-                    style: GoogleFonts.dmSans(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: Get.back,
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              _buildDetailField('Action', log['action']),
-              _buildDetailField('Actor', log['actorId']),
-              _buildDetailField('Target', log['target'] ?? log['targetId']),
-              _buildDetailField('Status', log['status']),
-              _buildDetailField('Timestamp', log['timestamp']),
-              _buildDetailField('Request ID', log['requestId']),
-              const SizedBox(height: 16),
-              if (log['before'] != null)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Before',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.3),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        log['before'].toString(),
-                        style: GoogleFonts.dmSans(fontSize: 10, color: kMuted),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                ),
-              if (log['after'] != null)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'After',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.3),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        log['after'].toString(),
-                        style: GoogleFonts.dmSans(
-                          fontSize: 10,
-                          color: kNeon.withOpacity(0.7),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-        ),
-      ),
+  void _showLogDetails(BuildContext context, WidgetRef ref, Map<String, dynamic> log) {
+    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
+    // use notifier if needed for any follow-up actions
+    showModalBottomSheet<void>(
+      context: context,
       isScrollControlled: true,
+      backgroundColor: const Color(0xFF1A0330),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) {
+        return Padding(
+          padding: const EdgeInsets.all(20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Audit Log Details', style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
+                    IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close_rounded)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _buildDetailField('Action', log['action']),
+                _buildDetailField('Actor', log['actorId']),
+                _buildDetailField('Target', log['target'] ?? log['targetId']),
+                _buildDetailField('Status', log['status']),
+                _buildDetailField('Timestamp', log['timestamp']),
+                _buildDetailField('Request ID', log['requestId']),
+                const SizedBox(height: 16),
+                if (log['before'] != null)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Before', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+                      const SizedBox(height: 8),
+                      Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: Colors.black.withOpacity(0.3), borderRadius: BorderRadius.circular(8)), child: Text(log['before'].toString(), style: GoogleFonts.dmSans(fontSize: 10, color: kMuted))),
+                      const SizedBox(height: 12),
+                    ],
+                  ),
+                if (log['after'] != null)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('After', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+                      const SizedBox(height: 8),
+                      Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: Colors.black.withOpacity(0.3), borderRadius: BorderRadius.circular(8)), child: Text(log['after'].toString(), style: GoogleFonts.dmSans(fontSize: 10, color: kNeon.withOpacity(0.7)))),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

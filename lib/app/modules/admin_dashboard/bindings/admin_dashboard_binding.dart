@@ -1,6 +1,6 @@
 import 'package:get/get.dart';
 
-import '../controllers/admin_dashboard_controller.dart';
+import '../../controllers/admin_dashboard_notifier.dart';
 import '../../../services/admin_api_service.dart';
 import '../../../services/admin_permission_service.dart';
 
@@ -21,10 +21,7 @@ class AdminDashboardBinding extends Bindings {
       return api;
     }, tag: null);
 
-    // Register dashboard controller
-    Get.put<AdminDashboardController>(
-      AdminDashboardController(),
-      permanent: false,
-    );
+    // Dashboard state is now provided by Riverpod (`adminDashboardNotifierProvider`).
+    // Keep binding present so route activation still runs service registrations.
   }
 }

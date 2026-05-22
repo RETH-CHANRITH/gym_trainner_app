@@ -28,7 +28,7 @@ class GoalsDetailsView extends GetView<GoalsDetailsController> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(CupertinoIcons.back, color: Colors.white),
-          onPressed: () => Get.back(),
+          onPressed: () => AppRouter.pop(),
         ),
         centerTitle: true,
         title: const Text(

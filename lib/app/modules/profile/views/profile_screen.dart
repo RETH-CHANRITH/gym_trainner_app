@@ -1,10 +1,11 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../routes/app_router.dart';
 import '../../../../config/glass_ui.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../../services/user_profile_service.dart';
 
 const Color ink = Color(0xFF0A0A0F);
@@ -18,142 +19,62 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class ProfileScreen extends StatefulWidget {
+class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
-
-  @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
-}
-
-class _ProfileScreenState extends State<ProfileScreen> {
-  late final UserProfileService _profile;
-
-  @override
-  void initState() {
-    super.initState();
-    _profile = Get.find<UserProfileService>();
-  }
 
   void _softTap() => HapticFeedback.selectionClick();
 
-  Future<void> _showInfoSheet({
-    required String title,
-    required String message,
-  }) async {
+  Future<void> _showInfoSheet(BuildContext context, {required String title, required String message}) async {
     _softTap();
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
-      builder:
-          (_) => Container(
-            decoration: const BoxDecoration(
-              color: card,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      builder: (_) => Container(
+        decoration: const BoxDecoration(
+          color: card,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: stroke,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
             ),
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: stroke,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(message, style: TextStyle(color: muted, fontSize: 13)),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: neon,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text(
-                      'Got it',
-                      style: TextStyle(color: ink, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 14),
+            Text(
+              title,
+              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
             ),
-          ),
-    );
-  }
-
-  Future<void> _handleMenuTap(String label) async {
-    _softTap();
-    switch (label) {
-      case 'Edit Profile':
-        AppRouter.push('/profile-summary');
-        return;
-      case 'Subscription':
-        AppRouter.push('/wallet');
-        return;
-      case 'Notifications':
-        AppRouter.push('/notifications');
-        return;
-      case 'Privacy & Security':
-        AppRouter.push('/settings');
-        return;
-      case 'Help & Support':
-        await _showInfoSheet(
-          title: 'Help & Support',
-          message:
-              'Need help with your account, booking, or payment? Open Settings and tap Help & Support to submit a ticket directly.',
-        );
-        return;
-      case 'Log Out':
-        await _handleLogout(context);
-        return;
-      default:
-        return;
-    }
-  }
-
-  void _handleStatsTap(String type) {
-    _softTap();
-    switch (type) {
-      case 'sessions':
-        AppRouter.push('/my-bookings');
-        break;
-      case 'trainers':
-        AppRouter.push('/favorite');
-        break;
-      case 'workout':
-        AppRouter.push('/all-sessions');
-        break;
-    }
-  }
-
-  Future<void> _showAllGoals() async {
-    await _showInfoSheet(
-      title: 'My Goals',
-      message:
-          'You are tracking 4 goals: Lose Weight, Build Muscle, Flexibility, and Endurance. Goal editing and custom goals are coming next.',
+            const SizedBox(height: 8),
+            Text(message, style: TextStyle(color: muted, fontSize: 13)),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                style: ElevatedButton.styleFrom(backgroundColor: neon, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                child: const Text('Got it', style: TextStyle(color: ink, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(userProfileControllerProvider);
+
     return Scaffold(
       backgroundColor: ink,
       body: Stack(
@@ -167,13 +88,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 _buildHeader(),
                 const SizedBox(height: 24),
-                _buildProfileCard(),
+                _buildProfileCard(context, profile),
                 const SizedBox(height: 24),
-                _buildQuickStats(),
+                _buildQuickStats(context),
                 const SizedBox(height: 24),
-                _buildGoalsSection(),
+                _buildGoalsSection(context),
                 const SizedBox(height: 24),
-                _buildMenuSection(),
+                _buildMenuSection(context),
               ],
             ),
           ),
@@ -191,43 +112,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [lilac.withOpacity(0.2), lilac.withOpacity(0.05)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              gradient: LinearGradient(colors: [lilac.withOpacity(0.2), lilac.withOpacity(0.05)], begin: Alignment.topLeft, end: Alignment.bottomRight),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: lilac.withOpacity(0.3)),
             ),
-            child: const Icon(
-              CupertinoIcons.person_fill,
-              color: lilac,
-              size: 22,
-            ),
+            child: const Icon(CupertinoIcons.person_fill, color: lilac, size: 22),
           ),
           const SizedBox(width: 16),
           const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'My Profile',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  'Manage your account',
-                  style: TextStyle(color: muted, fontSize: 13),
-                ),
+                Text('My Profile', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+                SizedBox(height: 4),
+                Text('Manage account, preferences and subscriptions', style: TextStyle(color: Colors.white70, fontSize: 13)),
               ],
             ),
           ),
-          _iconButton(CupertinoIcons.settings, () => AppRouter.push('/settings')),
         ],
       ),
     );
@@ -253,7 +154,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildProfileCard() {
+  Widget _buildProfileCard(BuildContext context, UserProfileState profile) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20),
       decoration: BoxDecoration(
@@ -267,9 +168,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       child: Material(
         color: Colors.transparent,
-        child: InkWell(
+          child: InkWell(
           borderRadius: BorderRadius.circular(24),
-          onTap: () => _handleMenuTap('Edit Profile'),
+          onTap: () => _handleMenuTap(context, 'Edit Profile'),
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Row(
@@ -290,30 +191,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         child: SizedBox(
                           width: 72,
                           height: 72,
-                          child: Obx(
-                            () =>
-                                _profile.photoUrl.value.isNotEmpty
-                                    ? Image.network(
-                                      _profile.photoUrl.value,
-                                      fit: BoxFit.cover,
-                                      errorBuilder:
-                                          (_, __, ___) => Container(
-                                            color: raised,
-                                            child: const Icon(
-                                              CupertinoIcons.person_fill,
-                                              color: muted,
-                                              size: 32,
-                                            ),
-                                          ),
-                                    )
-                                    : Container(
-                                      color: raised,
-                                      child: const Icon(
-                                        CupertinoIcons.person_fill,
-                                        color: muted,
-                                        size: 32,
-                                      ),
+                          child: profile.photoUrl != null && profile.photoUrl!.isNotEmpty
+                              ? Image.network(
+                                  profile.photoUrl!,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Container(
+                                    color: raised,
+                                    child: const Icon(
+                                      CupertinoIcons.person_fill,
+                                      color: muted,
+                                      size: 32,
                                     ),
+                                  ),
+                                )
+                              : Container(
+                                  color: raised,
+                                  child: const Icon(
+                                    CupertinoIcons.person_fill,
+                                    color: muted,
+                                    size: 32,
+                                  ),
+                                ),
                           ),
                         ),
                       ),
@@ -347,25 +245,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(width: 16),
                 // Info
                 Expanded(
-                  child: Obx(
-                    () => Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _profile.name.value,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                          ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        profile.name ?? 'No name',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _profile.email.value.isNotEmpty
-                              ? _profile.email.value
-                              : 'No email linked',
-                          style: TextStyle(color: muted, fontSize: 12),
-                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        (profile.email ?? '').isNotEmpty ? profile.email! : 'No email linked',
+                        style: TextStyle(color: muted, fontSize: 12),
+                      ),
                         const SizedBox(height: 10),
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -415,7 +310,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildQuickStats() {
+  Widget _buildQuickStats(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
@@ -425,7 +320,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             'Sessions',
             CupertinoIcons.sportscourt,
             neon,
-            onTap: () => _handleStatsTap('sessions'),
+            onTap: () => _handleStatsTap(context, 'sessions'),
           ),
           const SizedBox(width: 12),
           _statBox(
@@ -433,7 +328,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             'Trainers',
             CupertinoIcons.person_2,
             sky,
-            onTap: () => _handleStatsTap('trainers'),
+            onTap: () => _handleStatsTap(context, 'trainers'),
           ),
           const SizedBox(width: 12),
           _statBox(
@@ -441,7 +336,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             'Workout',
             CupertinoIcons.timer,
             lilac,
-            onTap: () => _handleStatsTap('workout'),
+            onTap: () => _handleStatsTap(context, 'workout'),
           ),
         ],
       ),
@@ -503,7 +398,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildGoalsSection() {
+  Widget _buildGoalsSection(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -521,7 +416,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               GestureDetector(
-                onTap: _showAllGoals,
+                onTap: () => _showAllGoals(context),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -645,7 +540,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildMenuSection() {
+  Widget _buildMenuSection(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
@@ -662,7 +557,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ),
-          ..._menuItems().asMap().entries.map((e) => _menuTile(e.value, e.key)),
+          ..._menuItems().asMap().entries.map((e) => _menuTile(context, e.value, e.key)),
         ],
       ),
     );
@@ -699,7 +594,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     AppRouter.go('/login');
   }
 
-  Widget _menuTile(Map<String, dynamic> item, int index) {
+  Widget _menuTile(BuildContext context, Map<String, dynamic> item, int index) {
     final bool isDanger = item['danger'] == true;
     final Color color = item['color'] as Color;
 
@@ -724,7 +619,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: () => _handleMenuTap(item['label'] as String),
+            onTap: () => _handleMenuTap(context, item['label'] as String),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               child: Row(
@@ -829,4 +724,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
       'danger': true,
     },
   ];
+
+  void _handleMenuTap(BuildContext context, String label) {
+    _softTap();
+    if (label == 'Log Out') {
+      _handleLogout(context);
+      return;
+    }
+    if (label == 'Edit Profile') {
+      AppRouter.push('/edit-profile');
+      return;
+    }
+    _showInfoSheet(context, title: label, message: 'Not implemented yet.');
+  }
+
+  void _handleStatsTap(BuildContext context, String stat) {
+    _softTap();
+    _showInfoSheet(context, title: stat, message: 'Stats detail not implemented.');
+  }
+
+  void _showAllGoals(BuildContext context) {
+    _softTap();
+    _showInfoSheet(context, title: 'Goals', message: 'All goals view not implemented.');
+  }
 }

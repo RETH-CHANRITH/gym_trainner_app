@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../../config/glass_ui.dart';
-import '../../controllers/admin_dashboard_controller.dart';
+import '../../controllers/admin_dashboard_notifier.dart';
 import '../components/admin_components.dart';
 
-class TrainerApplicationsTab extends GetView<AdminDashboardController> {
+class TrainerApplicationsTab extends ConsumerWidget {
   const TrainerApplicationsTab({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(adminDashboardNotifierProvider);
+    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
     return Column(
       children: [
         Padding(
@@ -17,13 +20,13 @@ class TrainerApplicationsTab extends GetView<AdminDashboardController> {
           child: AdminActionButton(
             label: 'Refresh Applications',
             icon: Icons.refresh_rounded,
-            onPressed: () => controller.loadTrainerApplications(),
+            onPressed: () => notifier.loadTrainerApplications(),
             width: double.infinity,
           ),
         ),
         Expanded(
-          child: Obx(() {
-            if (controller.loadingApplications.value) {
+          child: () {
+            if (state.isLoading) {
               return Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -39,10 +42,7 @@ class TrainerApplicationsTab extends GetView<AdminDashboardController> {
               );
             }
 
-            final pending =
-                controller.trainerApplications
-                    .where((app) => app['status'] == 'pending')
-                    .toList();
+            final pending = state.trainerApplications.where((app) => app['status'] == 'pending').toList();
 
             if (pending.isEmpty) {
               return EmptyStateWidget(
@@ -56,11 +56,9 @@ class TrainerApplicationsTab extends GetView<AdminDashboardController> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               itemCount: pending.length,
               separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder:
-                  (context, index) =>
-                      _buildApplicationCard(context, pending[index]),
+              itemBuilder: (context, index) => _buildApplicationCard(context, pending[index]),
             );
-          }),
+          }(),
         ),
       ],
     );
@@ -88,31 +86,18 @@ class TrainerApplicationsTab extends GetView<AdminDashboardController> {
           Row(
             children: [
               CircleAvatar(
-                radius: 28,
-                backgroundColor: kLilac.withOpacity(0.2),
-                child: Icon(Icons.person_3_rounded, color: kLilac, size: 32),
+                radius: 20,
+                backgroundColor: Colors.white.withOpacity(0.06),
+                child: Icon(Icons.person_4_rounded, color: kMuted),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      name,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                    Text(
-                      email,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w400,
-                        color: kMuted,
-                      ),
-                    ),
+                    Text(name, style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+                    const SizedBox(height: 4),
+                    Text(email, style: GoogleFonts.dmSans(fontSize: 11, color: kMuted)),
                   ],
                 ),
               ),
@@ -125,9 +110,7 @@ class TrainerApplicationsTab extends GetView<AdminDashboardController> {
           Row(
             children: [
               Expanded(child: _buildInfoField('Specialty', specialty)),
-              Expanded(
-                child: _buildInfoField('Experience', '$experience years'),
-              ),
+              Expanded(child: _buildInfoField('Experience', '$experience years')),
             ],
           ),
           const SizedBox(height: 16),
@@ -145,9 +128,7 @@ class TrainerApplicationsTab extends GetView<AdminDashboardController> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  (app['certifications'] as String? ?? 'None')
-                      .split(',')
-                      .join('\n'),
+                  (app['certifications'] as String? ?? 'None').split(',').join('\n'),
                   style: GoogleFonts.dmSans(
                     fontSize: 10,
                     fontWeight: FontWeight.w400,
@@ -160,34 +141,33 @@ class TrainerApplicationsTab extends GetView<AdminDashboardController> {
           Row(
             children: [
               Expanded(
-                child: Obx(
-                  () => AdminActionButton(
-                    label: 'Reject',
-                    icon: Icons.close_rounded,
-                    isDestructive: true,
-                    isLoading: controller.actionLoading.value,
-                    onPressed:
-                        appId.isNotEmpty
-                            ? () => _showRejectDialog(context, appId)
-                            : null,
-                  ),
+                child: Consumer(
+                  builder: (context, ref, _) {
+                    final isLoading = ref.watch(adminDashboardNotifierProvider).isActionLoading;
+                    return AdminActionButton(
+                      label: 'Reject',
+                      icon: Icons.close_rounded,
+                      isDestructive: true,
+                      isLoading: isLoading,
+                      onPressed: appId.isNotEmpty ? () => _showRejectDialog(context, ref, appId) : null,
+                    );
+                  },
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Obx(
-                  () => AdminActionButton(
-                    label: 'Approve',
-                    icon: Icons.check_rounded,
-                    isLoading: controller.actionLoading.value,
-                    onPressed:
-                        appId.isNotEmpty && userId.isNotEmpty
-                            ? () => controller.approveTrainerApplication(
-                              appId,
-                              userId,
-                            )
-                            : null,
-                  ),
+                child: Consumer(
+                  builder: (context, ref, _) {
+                    final isLoading = ref.watch(adminDashboardNotifierProvider).isActionLoading;
+                    return AdminActionButton(
+                      label: 'Approve',
+                      icon: Icons.check_rounded,
+                      isLoading: isLoading,
+                      onPressed: appId.isNotEmpty && userId.isNotEmpty
+                          ? () => ref.read(adminDashboardNotifierProvider.notifier).approveTrainerApplication(appId, userId)
+                          : null,
+                    );
+                  },
                 ),
               ),
             ],
@@ -222,72 +202,51 @@ class TrainerApplicationsTab extends GetView<AdminDashboardController> {
     );
   }
 
-  void _showRejectDialog(BuildContext context, String appId) {
+  void _showRejectDialog(BuildContext context, WidgetRef ref, String appId) {
+    final controller = ref.read(adminDashboardNotifierProvider.notifier);
     final notesController = TextEditingController();
 
-    Get.defaultDialog(
-      title: 'Reject Application',
-      titleStyle: GoogleFonts.dmSans(
-        fontSize: 18,
-        fontWeight: FontWeight.w700,
-        color: Colors.white,
-      ),
-      backgroundColor: const Color(0xFF1A0330),
-      radius: 16,
-      content: Column(
-        children: [
-          Text(
-            'Provide feedback for the applicant.',
-            style: GoogleFonts.dmSans(
-              fontSize: 13,
-              fontWeight: FontWeight.w400,
-              color: kMuted,
-              fontStyle: FontStyle.italic,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: notesController,
-            maxLines: 4,
-            style: GoogleFonts.dmSans(fontSize: 13, color: Colors.white),
-            decoration: InputDecoration(
-              hintText: 'Rejection reason...',
-              hintStyle: GoogleFonts.dmSans(color: kMuted),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Colors.white.withOpacity(0.12)),
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF1A0330),
+        title: Text('Reject Application', style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Provide feedback for the applicant.', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w400, color: kMuted, fontStyle: FontStyle.italic), textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            TextField(
+              controller: notesController,
+              maxLines: 4,
+              style: GoogleFonts.dmSans(fontSize: 13, color: Colors.white),
+              decoration: InputDecoration(
+                hintText: 'Rejection reason...',
+                hintStyle: GoogleFonts.dmSans(color: kMuted),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: Colors.white.withOpacity(0.12))),
+                filled: true,
+                fillColor: Colors.white.withOpacity(0.05),
               ),
-              filled: true,
-              fillColor: Colors.white.withOpacity(0.05),
             ),
-          ),
+          ],
+        ),
+        actions: [
+          AdminActionButton(label: 'Cancel', isOutlined: true, onPressed: () => Navigator.of(context).pop()),
+          const SizedBox(width: 8),
+          Consumer(builder: (context, ref, _) {
+            final isLoading = ref.watch(adminDashboardNotifierProvider).isActionLoading;
+            return AdminActionButton(
+              label: 'Reject',
+              isDestructive: true,
+              isLoading: isLoading,
+              onPressed: () {
+                ref.read(adminDashboardNotifierProvider.notifier).rejectTrainerApplication(appId, notesController.text.isEmpty ? 'No feedback provided' : notesController.text);
+                Navigator.of(context).pop();
+              },
+            );
+          }),
         ],
       ),
-      actions: [
-        AdminActionButton(
-          label: 'Cancel',
-          isOutlined: true,
-          onPressed: Get.back,
-        ),
-        const SizedBox(width: 8),
-        Obx(
-          () => AdminActionButton(
-            label: 'Reject',
-            isDestructive: true,
-            isLoading: controller.actionLoading.value,
-            onPressed: () {
-              controller.rejectTrainerApplication(
-                appId,
-                notesController.text.isEmpty
-                    ? 'No feedback provided'
-                    : notesController.text,
-              );
-              Get.back();
-            },
-          ),
-        ),
-      ],
     );
   }
 }

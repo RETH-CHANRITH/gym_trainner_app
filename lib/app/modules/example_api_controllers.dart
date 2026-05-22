@@ -1,10 +1,12 @@
 import 'package:get/get.dart';
+import '../services/snackbar_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_trainer/infrastructure/api/repositories.dart';
 
 /// Example: Trainers Controller using API Repository
 /// This shows how to integrate the professional API pattern
 class TrainersController extends GetxController {
-  final _trainerRepo = Get.find<TrainerRepository>();
+  final _trainerRepo = ProviderContainer().read(trainerRepositoryProvider);
 
   // Reactive variables
   final isLoading = false.obs;
@@ -123,7 +125,7 @@ class TrainersController extends GetxController {
 
 /// Example: Trainer Details Controller
 class TrainerDetailsController extends GetxController {
-  final _trainerRepo = Get.find<TrainerRepository>();
+  final _trainerRepo = ProviderContainer().read(trainerRepositoryProvider);
 
   final trainerId = ''.obs;
   final availability = Rxn<TrainerAvailabilityDto>();
@@ -167,7 +169,7 @@ class TrainerDetailsController extends GetxController {
 
 /// Example: Bookings Controller using API
 class BookingsController extends GetxController {
-  final _bookingRepo = Get.find<BookingRepository>();
+  final _bookingRepo = ProviderContainer().read(bookingRepositoryProvider);
 
   final bookings = <BookingDto>[].obs;
   final isLoading = false.obs;
@@ -220,15 +222,15 @@ class BookingsController extends GetxController {
       final response = await _bookingRepo.createBooking(request);
 
       if (response.success) {
-        Get.snackbar('Success', 'Booking created successfully');
+        SnackbarService.show('Success', 'Booking created successfully');
         await fetchBookings();
         return true;
       } else {
-        Get.snackbar('Error', response.error ?? 'Booking failed');
+        SnackbarService.show('Error', response.error ?? 'Booking failed');
         return false;
       }
     } catch (e) {
-      Get.snackbar('Error', e.toString());
+      SnackbarService.show('Error', e.toString());
       return false;
     } finally {
       isLoading(false);
@@ -241,13 +243,13 @@ class BookingsController extends GetxController {
       final response = await _bookingRepo.cancelBooking(bookingId);
 
       if (response.success) {
-        Get.snackbar('Success', 'Booking cancelled');
+        SnackbarService.show('Success', 'Booking cancelled');
         bookings.removeWhere((b) => b.id == bookingId);
       } else {
-        Get.snackbar('Error', response.error ?? 'Cancellation failed');
+        SnackbarService.show('Error', response.error ?? 'Cancellation failed');
       }
     } catch (e) {
-      Get.snackbar('Error', e.toString());
+      SnackbarService.show('Error', e.toString());
     }
   }
 
