@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
  
 import '../../../../config/glass_ui.dart';
 import '../controllers/admin_dashboard_notifier.dart';
@@ -57,7 +56,7 @@ class AdminDashboardView extends ConsumerWidget {
         ),
         actions: [
           IconButton(
-            onPressed: () => _showLogoutDialog(ref),
+            onPressed: () => _showLogoutDialog(context, ref),
             icon: const Icon(Icons.logout_rounded, color: Colors.white),
             tooltip: 'Logout',
           ),
@@ -84,7 +83,7 @@ class AdminDashboardView extends ConsumerWidget {
         backgroundColor: const Color(0xFF07010E).withValues(alpha: 0.85),
         selectedItemColor: _tabAccents[state.currentTab],
         unselectedItemColor: const Color(0xFF8484A0),
-        onTap: (index) => notifier.state = notifier.state.copyWith(currentTab: index),
+        onTap: (index) => notifier.setCurrentTab(index),
         items: List.generate(
           _tabLabels.length,
           (index) => BottomNavigationBarItem(
@@ -96,7 +95,7 @@ class AdminDashboardView extends ConsumerWidget {
     );
   }
 
-  void _showLogoutDialog(WidgetRef ref) {
+  void _showLogoutDialog(BuildContext context, WidgetRef ref) {
     showDialog<void>(
       context: context,
       barrierDismissible: false,

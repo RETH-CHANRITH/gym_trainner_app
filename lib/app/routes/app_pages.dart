@@ -69,8 +69,7 @@ import '../modules/goals_details/views/goals_details_view.dart';
 
 part 'app_routes.dart';
 
-// Temporary shim for GetPage during migration away from GetX.
-// This allows route lists to compile while we convert bindings/providers.
+// Route descriptor shim to keep route lists consistent.
 class GetPage {
   final String name;
   final Widget Function() page;

@@ -1,4 +1,4 @@
-import 'package:get/get.dart';
+import '../../../../app/routes/bindings_shim.dart';
 
 class StatisticControllerBinding extends Bindings {
   @override

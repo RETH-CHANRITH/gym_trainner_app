@@ -178,14 +178,66 @@ class _AvailabilityTab extends StatelessWidget {
     await controller.updateDayAvailability(day: day, enabled: enabled, date: _formatDateIso(selected));
   }
 
-  TimeOfDay _parseTime(String raw) { final parts = raw.split(':'); final hour = int.tryParse(parts.isNotEmpty ? parts.first : '') ?? 9; final min = int.tryParse(parts.length > 1 ? parts[1] : '') ?? 0; return TimeOfDay(hour: hour, minute: min); }
-  String _formatTime(TimeOfDay t) => t.hour.toString().padLeft(2, '0') + ':' + t.minute.toString().padLeft(2, '0');
-  DateTime? _parseDate(String raw) => DateTime.tryParse(raw);
-  String _formatDateIso(DateTime dt) => '${dt.year.toString().padLeft(4,' ')}-${dt.month.toString().padLeft(2,'0')}-${dt.day.toString().padLeft(2,'0')}';
-  String _formatDateDisplay(String raw) { final d = _parseDate(raw); if (d == null) return raw; return '${d.day}/${d.month}/${d.year}'; }
+  TimeOfDay _parseTime(String raw) {
+    final parts = raw.split(':');
+    final hour = int.tryParse(parts.isNotEmpty ? parts.first : '') ?? 9;
+    final min = int.tryParse(parts.length > 1 ? parts[1] : '') ?? 0;
+    return TimeOfDay(hour: hour, minute: min);
+  }
 
-  Widget _dateButton({required String value, required bool enabled, required VoidCallback? onTap}) => GestureDetector(onTap: onTap, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), decoration: BoxDecoration(color: enabled ? kNeon.withOpacity(0.06) : Colors.white.withOpacity(0.02), borderRadius: BorderRadius.circular(8)), child: Text(value, style: GoogleFonts.dmSans(color: enabled ? Colors.white : Colors.white54)));
-  Widget _timeButton({required String label, required String value, required bool enabled, required VoidCallback? onTap}) => GestureDetector(onTap: onTap, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), decoration: BoxDecoration(color: enabled ? kNeon.withOpacity(0.06) : Colors.white.withOpacity(0.02), borderRadius: BorderRadius.circular(8)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: GoogleFonts.dmSans(color: kMuted, fontSize: 10)), const SizedBox(height: 1), Text(value, style: GoogleFonts.dmSans(color: enabled ? Colors.white : Colors.white54))]));
+  String _formatTime(TimeOfDay t) {
+    return t.hour.toString().padLeft(2, '0') + ':' + t.minute.toString().padLeft(2, '0');
+  }
+
+  DateTime? _parseDate(String raw) => DateTime.tryParse(raw);
+
+  String _formatDateIso(DateTime dt) {
+    final y = dt.year.toString().padLeft(4, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  String _formatDateDisplay(String raw) {
+    final d = _parseDate(raw);
+    if (d == null) return raw;
+    return '${d.day}/${d.month}/${d.year}';
+  }
+
+  Widget _dateButton({required String value, required bool enabled, required VoidCallback? onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: enabled ? kNeon.withOpacity(0.06) : Colors.white.withOpacity(0.02),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(value, style: GoogleFonts.dmSans(color: enabled ? Colors.white : Colors.white54)),
+      ),
+    );
+  }
+
+  Widget _timeButton({required String label, required String value, required bool enabled, required VoidCallback? onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: enabled ? kNeon.withOpacity(0.06) : Colors.white.withOpacity(0.02),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: GoogleFonts.dmSans(color: kMuted, fontSize: 10)),
+            const SizedBox(height: 1),
+            Text(value, style: GoogleFonts.dmSans(color: enabled ? Colors.white : Colors.white54)),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _EarningsTab extends StatelessWidget {
@@ -198,7 +250,46 @@ class _EarningsTab extends StatelessWidget {
 
 class _ReviewsTab extends StatelessWidget { const _ReviewsTab({required this.state, required this.controller}); final TrainerDashboardState state; final TrainerDashboardController controller; @override Widget build(BuildContext context) { final list = state.reviews; if (list.isEmpty) return const Center(child: Text('No reviews yet', style: TextStyle(color: Colors.white70))); return ListView(padding: const EdgeInsets.fromLTRB(16,12,16,24), children: list.map((r) => LiquidTile(radius:12,accent:kCoral,child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text((r['title'] ?? 'Review').toString(), style: GoogleFonts.dmSans(color:Colors.white,fontWeight:FontWeight.w700)), const SizedBox(height:4), Text((r['comment'] ?? '').toString(), style: GoogleFonts.dmSans(color:kMuted,fontSize:12))]))).toList()); } }
 
-class _PostsTab extends StatelessWidget { const _PostsTab({required this.state, required this.controller}); final TrainerDashboardState state; final TrainerDashboardController controller; @override Widget build(BuildContext context) { final posts = state.posts; return ListView(padding: const EdgeInsets.fromLTRB(16,12,16,24), children: posts.isEmpty ? [const _EmptyPanel(message: 'No posts yet.')] : posts.map((p) => LiquidTile(radius:12,accent:kNeon,child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text((p['title'] ?? '').toString(), style: GoogleFonts.dmSans(color:Colors.white,fontWeight:FontWeight.w700)), const SizedBox(height:6), Text((p['caption'] ?? '').toString(), style: GoogleFonts.dmSans(color:kMuted,fontSize:12)), const SizedBox(height:8), Row(children: [Expanded(child: _SmallActionButton(label: 'Toggle', color: kLilac, onTap: () => controller.togglePostVisibility(p))), const SizedBox(width:8), _SmallActionButton(label:'Delete', color:kCoral, onTap: () => controller.deletePost(p))])])) .toList()); } }
+class _PostsTab extends StatelessWidget {
+  const _PostsTab({required this.state, required this.controller});
+
+  final TrainerDashboardState state;
+  final TrainerDashboardController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final posts = state.posts;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: posts.isEmpty
+          ? [const _EmptyPanel(message: 'No posts yet.')]
+          : posts
+              .map((p) {
+                return LiquidTile(
+                  radius: 12,
+                  accent: kNeon,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text((p['title'] ?? '').toString(), style: GoogleFonts.dmSans(color: Colors.white, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 6),
+                      Text((p['caption'] ?? '').toString(), style: GoogleFonts.dmSans(color: kMuted, fontSize: 12)),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(child: _SmallActionButton(label: 'Toggle', color: kLilac, onTap: () => controller.togglePostVisibility(p))),
+                          const SizedBox(width: 8),
+                          _SmallActionButton(label: 'Delete', color: kCoral, onTap: () => controller.deletePost(p)),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              })
+              .toList(),
+    );
+  }
+}
 
 class _TrainerProfileScreen extends StatelessWidget {
   const _TrainerProfileScreen({required this.controller, super.key});

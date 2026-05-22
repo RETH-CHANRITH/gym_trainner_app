@@ -232,7 +232,7 @@ class TrainerDashboardController extends Notifier<TrainerDashboardState> {
   }
 
   List<Map<String, dynamic>> get bookingRequests {
-    return bookings.where((b) {
+    return state.bookings.where((b) {
         final status = (b['status'] ?? '').toString().toLowerCase();
         return status == 'pending' || status == 'requested';
       }).toList()
@@ -249,7 +249,7 @@ class TrainerDashboardController extends Notifier<TrainerDashboardState> {
 
   List<Map<String, dynamic>> get confirmedUpcomingBookings {
     final now = DateTime.now();
-    return bookings.where((b) {
+    return state.bookings.where((b) {
         final status = (b['status'] ?? '').toString().toLowerCase();
         if (status != 'confirmed' && status != 'accepted') return false;
         final scheduledAt = _toDateTime(
@@ -269,19 +269,19 @@ class TrainerDashboardController extends Notifier<TrainerDashboardState> {
   }
 
   int get activeAvailabilityDays {
-    return availability.values.where((day) => day['enabled'] == true).length;
+    return state.availability.values.where((day) => day['enabled'] == true).length;
   }
 
   int get activePostsCount {
-    return posts.where((post) => post['isActive'] != false).length;
+    return state.posts.where((post) => post['isActive'] != false).length;
   }
 
   Future<void> saveProfile() async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
-    if (isSavingProfile.value) return;
+    if (state.isSavingProfile) return;
 
-    isSavingProfile.value = true;
+    state = state.copyWith(isSavingProfile: true);
     try {
       await _firestore.collection('trainerProfiles').doc(uid).set({
         'bio': bioController.text.trim(),
@@ -302,7 +302,7 @@ class TrainerDashboardController extends Notifier<TrainerDashboardState> {
     } catch (_) {
       SnackbarService.show('Save failed', 'Could not update trainer profile.');
     } finally {
-      isSavingProfile.value = false;
+      state = state.copyWith(isSavingProfile: false);
     }
   }
 
@@ -330,16 +330,18 @@ class TrainerDashboardController extends Notifier<TrainerDashboardState> {
   }) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
-
-    final current = Map<String, dynamic>.from(availability[day] ?? {});
+    final avail = Map<String, Map<String, dynamic>>.from(state.availability);
+    final current = Map<String, dynamic>.from(avail[day] ?? {});
     current['enabled'] = enabled;
     current['date'] = date ?? (current['date'] ?? '');
     current['start'] = start ?? (current['start'] ?? '09:00');
     current['end'] = end ?? (current['end'] ?? '18:00');
-    availability[day] = current;
+    avail[day] = current;
+
+    state = state.copyWith(availability: avail);
 
     await _firestore.collection('trainerProfiles').doc(uid).set({
-      'availability': availability,
+      'availability': avail,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }

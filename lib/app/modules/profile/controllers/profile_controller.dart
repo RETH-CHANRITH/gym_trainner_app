@@ -1,5 +1,9 @@
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class ProfileController extends GetxController {
+final profileControllerProvider = Provider<ProfileController>((ref) {
+  return ProfileController();
+});
+
+class ProfileController {
   // Add your profile logic here
 }

@@ -51,6 +51,19 @@ class WalletScreen extends ConsumerWidget {
     );
   }
 
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Row(
+        children: [
+          Text('Wallet', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+          const Spacer(),
+          IconButton(onPressed: () {}, icon: Icon(Icons.info_outline, color: muted)),
+        ],
+      ),
+    );
+  }
+
   Widget _buildBalanceCard(wc.WalletState state) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -510,7 +523,6 @@ class WalletScreen extends ConsumerWidget {
           ],
         ),
       ),
-      isScrollControlled: true,
     );
   }
 

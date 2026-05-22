@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../../config/glass_ui.dart';
 import '../../controllers/admin_dashboard_notifier.dart';
@@ -53,7 +52,6 @@ class BookingsTab extends ConsumerWidget {
 
   Widget _buildBookingCard(BuildContext context, WidgetRef ref, Map<String, dynamic> booking) {
     final state = ref.watch(adminDashboardNotifierProvider);
-    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
     final bookingId = booking['id'] as String? ?? '';
     final trainerName = booking['trainerName'] as String? ?? 'Unknown';
     final status = booking['status'] as String? ?? 'pending';
@@ -149,7 +147,6 @@ class BookingsTab extends ConsumerWidget {
   }
 
   void _showCancelDialog(BuildContext context, WidgetRef ref, String bookingId) {
-    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
     final reasonController = TextEditingController();
      showDialog<void>(
        context: context,
@@ -182,7 +179,6 @@ class BookingsTab extends ConsumerWidget {
   }
 
   void _showReassignDialog(BuildContext context, WidgetRef ref, String bookingId) {
-    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
     final trainerIdController = TextEditingController();
      showDialog<void>(
        context: context,
@@ -211,13 +207,12 @@ class BookingsTab extends ConsumerWidget {
   }
 }
 
+
 class FinanceTab extends ConsumerWidget {
   const FinanceTab({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(adminDashboardNotifierProvider);
-    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
     return DefaultTabController(
       length: 2,
       child: Column(
@@ -378,3 +373,5 @@ class FinanceTab extends ConsumerWidget {
       },
     );
   }
+
+}

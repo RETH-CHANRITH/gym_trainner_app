@@ -23,9 +23,6 @@ class SearchView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(sc.searchControllerProvider);
-    final controller = ref.read(sc.searchControllerProvider.notifier);
-
     return Scaffold(
       backgroundColor: ink,
       body: Stack(

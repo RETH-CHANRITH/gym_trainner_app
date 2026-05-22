@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../../config/glass_ui.dart';
 import '../../controllers/admin_dashboard_notifier.dart';
@@ -99,7 +98,6 @@ class UsersTab extends ConsumerWidget {
                         dropdownColor: const Color(0xFF1A0330),
                       ),
                     ),
-                  ),
                   ),
                 ],
               ),
@@ -315,7 +313,6 @@ class UsersTab extends ConsumerWidget {
   }
 
   void _showSuspendDialog(BuildContext context, WidgetRef ref, String? userId, String name) {
-    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
     final reasonController = TextEditingController();
     showDialog<void>(
       context: context,

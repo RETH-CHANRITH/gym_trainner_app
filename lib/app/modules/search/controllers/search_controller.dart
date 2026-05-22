@@ -4,7 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../routes/app_router.dart';
-import '../../../services/snackbar_service.dart';
 
 final searchControllerProvider = NotifierProvider<SearchController, SearchState>(SearchController.new);
 

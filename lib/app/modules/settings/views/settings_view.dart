@@ -267,7 +267,6 @@ class SettingsView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(settingsControllerProvider);
-    final p = ref.watch(userProfileControllerProvider);
 
     return Scaffold(
       backgroundColor: ink,

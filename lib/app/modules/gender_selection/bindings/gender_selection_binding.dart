@@ -1,11 +1,7 @@
-import 'package:get/get.dart';
-import '../controllers/gender_selection_controller.dart';
+import '../../../routes/bindings_shim.dart';
 
 class GenderSelectionBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<GenderSelectionController>(
-      () => GenderSelectionController(),
-    );
   }
 }

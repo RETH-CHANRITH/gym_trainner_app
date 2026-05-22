@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -10,8 +11,19 @@ const Color kCoral = Color(0xFFFF4F4F);
 const Color kLilac = Color(0xFFAB7EFF);
 const Color kPink = Color(0xFFFF55E8);
 const Color kMuted = Color(0xFF8484A0);
-const double kGlassBlurSigma = 14;
-const double kAppBarBlurSigma = 16;
+// Reduced blur sigmas to avoid heavy GPU blur shaders on some devices/emulators
+// which can cause Impeller/GLES render failures. Increase cautiously if needed.
+const double kGlassBlurSigma = 6;
+const double kAppBarBlurSigma = 8;
+// Maximum allowed blur sigma to avoid heavy GLES operations that can crash
+// on some emulators or low-end GPUs when Impeller/GLES backends attempt
+// to encode complex GL commands. Keep conservative.
+const double kGlassMaxSigma = 8;
+
+ImageFilter safeBlur([double sigma = kGlassBlurSigma]) {
+  final s = math.min(sigma, kGlassMaxSigma);
+  return ImageFilter.blur(sigmaX: s, sigmaY: s);
+}
 
 // ── Rich gradient background ───────────────────────────────────────────────────
 /// Place as Positioned.fill at the bottom of every screen Stack.
@@ -135,10 +147,7 @@ class LiquidTile extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: kGlassBlurSigma,
-          sigmaY: kGlassBlurSigma,
-        ),
+        filter: safeBlur(kGlassBlurSigma),
         child: Container(
           padding: padding,
           decoration: glassDecoration(
@@ -242,10 +251,7 @@ PreferredSizeWidget glassAppBar({required String title, VoidCallback? onBack}) {
     preferredSize: const Size.fromHeight(64),
     child: ClipRect(
       child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: kAppBarBlurSigma,
-          sigmaY: kAppBarBlurSigma,
-        ),
+        filter: safeBlur(kAppBarBlurSigma),
         child: Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(

@@ -1,9 +1,7 @@
-import 'package:get/get.dart';
-import 'package:gym_trainer/app/modules/favorite/controllers/favorite_controller.dart';
+import '../../../../app/routes/bindings_shim.dart';
 
 class FavoriteControllerBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<FavoriteController>(() => FavoriteController());
   }
 }

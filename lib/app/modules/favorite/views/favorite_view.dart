@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../config/glass_ui.dart';
 import '../../../routes/app_router.dart';
 import '../../my_bookings/controllers/my_bookings_controller.dart';
-import '../../wallet/controllers/wallet_controller.dart';
 import '../../../services/bookings_service.dart';
 import '../../../services/favourites_service.dart';
 

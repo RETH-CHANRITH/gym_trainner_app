@@ -1,9 +1,7 @@
-import 'package:get/get.dart';
-import '../controllers/wallet_controller.dart';
+import '../../../routes/bindings_shim.dart';
 
 class WalletBinding extends Bindings {
   @override
   void dependencies() {
-    Get.put<WalletController>(WalletController(), permanent: true);
   }
 }

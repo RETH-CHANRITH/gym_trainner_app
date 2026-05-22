@@ -1,5 +1,4 @@
-import 'package:get/get.dart';
-import '../controllers/home_controller.dart';
+import '../../../routes/bindings_shim.dart';
 
 class HomeBinding extends Bindings {
   @override

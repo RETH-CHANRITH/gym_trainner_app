@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-// Removed GetX dependency from router; Bindings are invoked via dynamic shim during migration.
+// Bindings are invoked via a lightweight shim during route construction.
 import 'package:go_router/go_router.dart';
 
 import '../modules/splash/views/splash_view.dart';

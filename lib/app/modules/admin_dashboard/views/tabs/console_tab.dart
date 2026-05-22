@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../../config/glass_ui.dart';
 import '../../controllers/admin_dashboard_notifier.dart';
@@ -12,7 +11,6 @@ class ConsoleTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(adminDashboardNotifierProvider);
-    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
     if (state.isLoading) return _buildLoadingState();
 
     return SingleChildScrollView(
@@ -233,43 +231,38 @@ class ConsoleTab extends ConsumerWidget {
                 color: Colors.white.withOpacity(0.08),
                 border: Border.all(color: Colors.white.withOpacity(0.12)),
               ),
-              child: () {
-                  if (state.recentActivity.isEmpty) {
-                  return EmptyStateWidget(
-                    title: 'No Activity',
-                    message: 'No recent activity to display',
-                    icon: Icons.history_rounded,
-                  );
-                }
-                  return Column(
-                    children: List.generate(state.recentActivity.length, (
-                      index,
-                    ) {
-                      final activity = state.recentActivity[index];
-                    return Column(
-                      children: [
-                        ActivityItem(
-                          title: activity['title'] ?? 'Activity',
-                          subtitle: activity['subtitle'] ?? '',
-                          time: activity['time'] ?? 'Now',
-                        ),
-                        if (index < controller.recentActivity.length - 1)
-                          Divider(
-                            color: Colors.white.withOpacity(0.08),
-                            height: 16,
-                          ),
-                      ],
-                    );
-                  }),
-                );
-              }),
+              child: state.recentActivity.isEmpty
+                  ? EmptyStateWidget(
+                      title: 'No Activity',
+                      message: 'No recent activity to display',
+                      icon: Icons.history_rounded,
+                    )
+                  : Column(
+                      children: state.recentActivity.asMap().entries.map((e) {
+                        final index = e.key;
+                        final activity = e.value;
+                        return Column(
+                          children: [
+                            ActivityItem(
+                              title: activity['title'] ?? 'Activity',
+                              subtitle: activity['subtitle'] ?? '',
+                              time: activity['time'] ?? 'Now',
+                            ),
+                            if (index < state.recentActivity.length - 1)
+                              Divider(
+                                color: Colors.white.withOpacity(0.08),
+                                height: 16,
+                              ),
+                          ],
+                        );
+                      }).toList(),
+                    ),
             ),
             const SizedBox(height: 32),
           ],
         ),
       );
-    });
-  }
+    }
 
   Widget _buildStatusBanner() {
     return Container(

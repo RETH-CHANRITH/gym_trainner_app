@@ -1,11 +1,18 @@
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../routes/app_router.dart';
 
-class NotificationPermissionController extends GetxController {
-  var notificationEnabled = Rx<bool>(false);
+final notificationPermissionControllerProvider =
+    NotifierProvider<NotificationPermissionController, bool>(
+      NotificationPermissionController.new,
+    );
+
+class NotificationPermissionController extends Notifier<bool> {
+  @override
+  bool build() => false;
 
   void toggleNotification(bool value) {
-    notificationEnabled.value = value;
+    state = value;
   }
 
   void nextStep() {

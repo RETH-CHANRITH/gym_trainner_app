@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
 import '../../../routes/app_router.dart';
 import '../../../../config/glass_ui.dart';
 
@@ -25,7 +24,7 @@ class _MessagingScreenState extends State<MessagingScreen> {
   final _scroll = ScrollController();
   bool _showExtras = false;
 
-  // Trainer info passed via Get.arguments
+  // Trainer info passed via AppRouter.currentExtra
   late final Map<String, dynamic> _trainer;
 
   @override

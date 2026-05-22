@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../../config/glass_ui.dart';
 import '../../controllers/admin_dashboard_notifier.dart';
@@ -191,8 +190,6 @@ class SecurityTab extends ConsumerWidget {
   }
 
   void _showLogDetails(BuildContext context, WidgetRef ref, Map<String, dynamic> log) {
-    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
-    // use notifier if needed for any follow-up actions
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,

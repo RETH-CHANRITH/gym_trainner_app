@@ -1,9 +1,7 @@
 import 'dart:async';
 
-import 'package:get/get.dart';
-
 import '../../../services/app_bootstrap_service.dart';
-import '../controllers/splash_controller.dart';
+import '../../../routes/bindings_shim.dart';
 
 class SplashBinding extends Bindings {
   @override

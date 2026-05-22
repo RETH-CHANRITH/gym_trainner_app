@@ -1,72 +1,116 @@
-import 'package:get/get.dart';
-import '../services/snackbar_service.dart';
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../routes/app_router.dart';
+import '../services/snackbar_service.dart';
+import 'package:gym_trainer/infrastructure/api/api_provider.dart';
 import 'package:gym_trainer/infrastructure/api/repositories.dart';
+
+class TrainersState {
+  const TrainersState({
+    this.isLoading = false,
+    this.trainers = const [],
+    this.error = '',
+    this.currentPage = 1,
+    this.hasMore = false,
+    this.selectedSpecialization = '',
+    this.selectedLocation = '',
+    this.minRating = 0.0,
+  });
+
+  final bool isLoading;
+  final List<TrainerDto> trainers;
+  final String error;
+  final int currentPage;
+  final bool hasMore;
+  final String selectedSpecialization;
+  final String selectedLocation;
+  final double minRating;
+
+  TrainersState copyWith({
+    bool? isLoading,
+    List<TrainerDto>? trainers,
+    String? error,
+    int? currentPage,
+    bool? hasMore,
+    String? selectedSpecialization,
+    String? selectedLocation,
+    double? minRating,
+  }) {
+    return TrainersState(
+      isLoading: isLoading ?? this.isLoading,
+      trainers: trainers ?? this.trainers,
+      error: error ?? this.error,
+      currentPage: currentPage ?? this.currentPage,
+      hasMore: hasMore ?? this.hasMore,
+      selectedSpecialization:
+          selectedSpecialization ?? this.selectedSpecialization,
+      selectedLocation: selectedLocation ?? this.selectedLocation,
+      minRating: minRating ?? this.minRating,
+    );
+  }
+}
+
+final trainersControllerProvider =
+    NotifierProvider<TrainersController, TrainersState>(
+      TrainersController.new,
+    );
 
 /// Example: Trainers Controller using API Repository
 /// This shows how to integrate the professional API pattern
-class TrainersController extends GetxController {
-  final _trainerRepo = ProviderContainer().read(trainerRepositoryProvider);
-
-  // Reactive variables
-  final isLoading = false.obs;
-  final trainers = <TrainerDto>[].obs;
-  final error = ''.obs;
-  final currentPage = 1.obs;
-  final hasMore = false.obs;
-
-  // Filters
-  final selectedSpecialization = ''.obs;
-  final selectedLocation = ''.obs;
-  final minRating = 0.0.obs;
+class TrainersController extends Notifier<TrainersState> {
+  late final TrainerRepository _trainerRepo;
 
   @override
-  void onReady() {
-    super.onReady();
-    fetchTrainers();
+  TrainersState build() {
+    _trainerRepo = ref.read(trainerRepositoryProvider);
+    unawaited(fetchTrainers());
+    return const TrainersState();
   }
 
   /// Fetch trainers with current filters
   Future<void> fetchTrainers({int? page}) async {
-    isLoading(true);
-    error('');
-    currentPage(page ?? 1);
+    state = state.copyWith(isLoading: true, error: '', currentPage: page ?? 1);
 
     try {
       final response = await _trainerRepo.getTrainers(
         specialization:
-            selectedSpecialization.value.isEmpty
+            state.selectedSpecialization.isEmpty
                 ? null
-                : selectedSpecialization.value,
-        location:
-            selectedLocation.value.isEmpty ? null : selectedLocation.value,
-        minRating: minRating.value > 0 ? minRating.value : null,
-        page: currentPage.value,
+                : state.selectedSpecialization,
+        location: state.selectedLocation.isEmpty ? null : state.selectedLocation,
+        minRating: state.minRating > 0 ? state.minRating : null,
+        page: state.currentPage,
         pageSize: 20,
       );
 
       if (response.success && response.data != null) {
-        if (currentPage.value == 1) {
-          trainers.assignAll(response.data!.items);
-        } else {
-          trainers.addAll(response.data!.items);
-        }
-        hasMore(response.data!.hasMore);
+        final items = response.data!.items;
+        final nextList =
+            state.currentPage == 1
+                ? items
+                : [...state.trainers, ...items];
+        state = state.copyWith(
+          trainers: nextList,
+          hasMore: response.data!.hasMore,
+        );
       } else {
-        error.value = response.error ?? 'Failed to load trainers';
+        state = state.copyWith(
+          error: response.error ?? 'Failed to load trainers',
+        );
       }
     } catch (e) {
-      error.value = 'Error: ${e.toString()}';
-      print('Error fetching trainers: $e');
+      state = state.copyWith(error: 'Error: ${e.toString()}');
     } finally {
-      isLoading(false);
+      state = state.copyWith(isLoading: false);
     }
   }
 
   /// Load more trainers (pagination)
   Future<void> loadMore() async {
-    if (!hasMore.value || isLoading.value) return;
-    await fetchTrainers(page: currentPage.value + 1);
+    if (!state.hasMore || state.isLoading) return;
+    await fetchTrainers(page: state.currentPage + 1);
   }
 
   /// Apply filter and refresh
@@ -75,26 +119,29 @@ class TrainersController extends GetxController {
     String? location,
     double? rating,
   }) async {
-    selectedSpecialization(specialization ?? '');
-    selectedLocation(location ?? '');
-    minRating(rating ?? 0.0);
-    currentPage(1);
+    state = state.copyWith(
+      selectedSpecialization: specialization ?? '',
+      selectedLocation: location ?? '',
+      minRating: rating ?? 0.0,
+      currentPage: 1,
+    );
     await fetchTrainers();
   }
 
   /// Reset filters
   Future<void> resetFilters() async {
-    selectedSpecialization('');
-    selectedLocation('');
-    minRating(0.0);
-    currentPage(1);
+    state = state.copyWith(
+      selectedSpecialization: '',
+      selectedLocation: '',
+      minRating: 0.0,
+      currentPage: 1,
+    );
     await fetchTrainers();
   }
 
   /// Search trainers
   Future<void> search(String query) async {
-    isLoading(true);
-    error('');
+    state = state.copyWith(isLoading: true, error: '');
 
     try {
       final response = await _trainerRepo.getTrainers(page: 1, pageSize: 20);
@@ -111,96 +158,157 @@ class TrainersController extends GetxController {
                 )
                 .toList();
 
-        trainers.assignAll(filtered);
+        state = state.copyWith(trainers: filtered);
       } else {
-        error.value = response.error ?? 'Search failed';
+        state = state.copyWith(error: response.error ?? 'Search failed');
       }
     } catch (e) {
-      error.value = 'Error: ${e.toString()}';
+      state = state.copyWith(error: 'Error: ${e.toString()}');
     } finally {
-      isLoading(false);
+      state = state.copyWith(isLoading: false);
     }
   }
 }
 
 /// Example: Trainer Details Controller
-class TrainerDetailsController extends GetxController {
-  final _trainerRepo = ProviderContainer().read(trainerRepositoryProvider);
+class TrainerDetailsState {
+  const TrainerDetailsState({
+    this.trainerId = '',
+    this.availability,
+    this.isLoading = false,
+    this.error = '',
+  });
 
-  final trainerId = ''.obs;
-  final availability = Rxn<TrainerAvailabilityDto>();
-  final isLoading = false.obs;
-  final error = ''.obs;
+  final String trainerId;
+  final TrainerAvailabilityDto? availability;
+  final bool isLoading;
+  final String error;
 
-  @override
-  void onInit() {
-    super.onInit();
-    trainerId(Get.arguments as String? ?? '');
+  TrainerDetailsState copyWith({
+    String? trainerId,
+    TrainerAvailabilityDto? availability,
+    bool? isLoading,
+    String? error,
+  }) {
+    return TrainerDetailsState(
+      trainerId: trainerId ?? this.trainerId,
+      availability: availability ?? this.availability,
+      isLoading: isLoading ?? this.isLoading,
+      error: error ?? this.error,
+    );
   }
+}
+
+final trainerDetailsControllerProvider =
+    NotifierProvider<TrainerDetailsController, TrainerDetailsState>(
+      TrainerDetailsController.new,
+    );
+
+/// Example: Trainer Details Controller
+class TrainerDetailsController extends Notifier<TrainerDetailsState> {
+  late final TrainerRepository _trainerRepo;
 
   @override
-  void onReady() {
-    super.onReady();
-    if (trainerId.value.isNotEmpty) {
-      fetchAvailability();
+  TrainerDetailsState build() {
+    _trainerRepo = ref.read(trainerRepositoryProvider);
+    final extra = AppRouter.currentExtra;
+    final trainerId = extra is String ? extra : '';
+    final next = state.copyWith(trainerId: trainerId);
+    state = next;
+    if (trainerId.isNotEmpty) {
+      unawaited(fetchAvailability());
     }
+    return state;
   }
 
   /// Fetch trainer availability
   Future<void> fetchAvailability() async {
-    isLoading(true);
-    error('');
+    if (state.trainerId.isEmpty) return;
+    state = state.copyWith(isLoading: true, error: '');
 
     try {
-      final response = await _trainerRepo.getAvailability(trainerId.value);
+      final response = await _trainerRepo.getAvailability(state.trainerId);
 
       if (response.success && response.data != null) {
-        availability.value = response.data;
+        state = state.copyWith(availability: response.data);
       } else {
-        error.value = response.error ?? 'Failed to load availability';
+        state = state.copyWith(
+          error: response.error ?? 'Failed to load availability',
+        );
       }
     } catch (e) {
-      error.value = 'Error: ${e.toString()}';
+      state = state.copyWith(error: 'Error: ${e.toString()}');
     } finally {
-      isLoading(false);
+      state = state.copyWith(isLoading: false);
     }
   }
 }
 
 /// Example: Bookings Controller using API
-class BookingsController extends GetxController {
-  final _bookingRepo = ProviderContainer().read(bookingRepositoryProvider);
+class BookingsState {
+  const BookingsState({
+    this.bookings = const [],
+    this.isLoading = false,
+    this.error = '',
+    this.selectedStatus = 'upcoming',
+  });
 
-  final bookings = <BookingDto>[].obs;
-  final isLoading = false.obs;
-  final error = ''.obs;
-  final selectedStatus = 'upcoming'.obs;
+  final List<BookingDto> bookings;
+  final bool isLoading;
+  final String error;
+  final String selectedStatus;
+
+  BookingsState copyWith({
+    List<BookingDto>? bookings,
+    bool? isLoading,
+    String? error,
+    String? selectedStatus,
+  }) {
+    return BookingsState(
+      bookings: bookings ?? this.bookings,
+      isLoading: isLoading ?? this.isLoading,
+      error: error ?? this.error,
+      selectedStatus: selectedStatus ?? this.selectedStatus,
+    );
+  }
+}
+
+final apiBookingsControllerProvider =
+    NotifierProvider<ApiBookingsController, BookingsState>(
+      ApiBookingsController.new,
+    );
+
+/// Example: Bookings Controller using API
+class ApiBookingsController extends Notifier<BookingsState> {
+  late final BookingRepository _bookingRepo;
 
   @override
-  void onReady() {
-    super.onReady();
-    fetchBookings();
+  BookingsState build() {
+    _bookingRepo = ref.read(bookingRepositoryProvider);
+    unawaited(fetchBookings());
+    return const BookingsState();
   }
 
   /// Fetch user's bookings
   Future<void> fetchBookings() async {
-    isLoading(true);
-    error('');
+    state = state.copyWith(isLoading: true, error: '');
 
     try {
       final response = await _bookingRepo.getBookings(
-        status: selectedStatus.value,
+        status: state.selectedStatus,
       );
 
       if (response.success && response.data != null) {
-        bookings.assignAll(response.data!.items);
+        state = state.copyWith(bookings: response.data!.items);
       } else {
-        error.value = response.error ?? 'Failed to load bookings';
+        state = state.copyWith(
+          error: response.error ?? 'Failed to load bookings',
+        );
       }
     } catch (e) {
-      error.value = 'Error: ${e.toString()}';
+      state = state.copyWith(error: 'Error: ${e.toString()}');
     } finally {
-      isLoading(false);
+      state = state.copyWith(isLoading: false);
     }
   }
 
@@ -210,7 +318,7 @@ class BookingsController extends GetxController {
     required DateTime scheduledAt,
     required int duration,
   }) async {
-    isLoading(true);
+    state = state.copyWith(isLoading: true);
 
     try {
       final request = CreateBookingRequest(
@@ -233,7 +341,7 @@ class BookingsController extends GetxController {
       SnackbarService.show('Error', e.toString());
       return false;
     } finally {
-      isLoading(false);
+      state = state.copyWith(isLoading: false);
     }
   }
 
@@ -244,7 +352,9 @@ class BookingsController extends GetxController {
 
       if (response.success) {
         SnackbarService.show('Success', 'Booking cancelled');
-        bookings.removeWhere((b) => b.id == bookingId);
+        state = state.copyWith(
+          bookings: state.bookings.where((b) => b.id != bookingId).toList(),
+        );
       } else {
         SnackbarService.show('Error', response.error ?? 'Cancellation failed');
       }
@@ -255,7 +365,7 @@ class BookingsController extends GetxController {
 
   /// Filter by status
   Future<void> filterByStatus(String status) async {
-    selectedStatus(status);
+    state = state.copyWith(selectedStatus: status);
     await fetchBookings();
   }
 }

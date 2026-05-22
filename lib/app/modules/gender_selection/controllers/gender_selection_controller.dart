@@ -34,8 +34,17 @@ class GenderSelectionController extends Notifier<GenderSelectionState> {
   void nextStep() {
     final selectedGender = state.selectedGender;
     if (selectedGender != null) {
-      ref.read(userProfileControllerProvider.notifier).setGender(selectedGender);
-      AppRouter.push('/age-input');
+      try {
+        ref.read(userProfileControllerProvider.notifier).setGender(selectedGender);
+        AppRouter.push('/age-input');
+      } catch (err, st) {
+        // Defensive: log and show snackbar so we can detect Dart-level errors
+        // that may be happening during profile update or navigation.
+        // Native crashes won't be caught here, but this helps isolate issues.
+        // ignore: avoid_print
+        print('GenderSelectionController.nextStep error: $err\n$st');
+        SnackbarService.show('Error', 'An unexpected error occurred');
+      }
     } else {
       SnackbarService.show('Error', 'Please select your gender');
     }

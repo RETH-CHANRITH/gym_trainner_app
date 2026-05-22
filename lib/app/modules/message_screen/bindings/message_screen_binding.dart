@@ -1,12 +1,7 @@
-import 'package:get/get.dart';
-
-import '../controllers/message_screen_controller.dart';
+import '../../../routes/bindings_shim.dart';
 
 class MessageScreenBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<MessageScreenController>(
-      () => MessageScreenController(),
-    );
   }
 }

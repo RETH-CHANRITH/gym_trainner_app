@@ -1,10 +1,7 @@
-import 'package:get/get.dart';
-
-import '../controllers/goals_details_controller.dart';
+import '../../../routes/bindings_shim.dart';
 
 class GoalsDetailsBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<GoalsDetailsController>(() => GoalsDetailsController());
   }
 }

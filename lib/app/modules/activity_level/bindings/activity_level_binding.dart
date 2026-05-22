@@ -1,11 +1,7 @@
-import 'package:get/get.dart';
-import '../controllers/activity_level_controller.dart';
+import '../../../routes/bindings_shim.dart';
 
 class ActivityLevelBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<ActivityLevelController>(
-      () => ActivityLevelController(),
-    );
   }
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../../config/glass_ui.dart';
 import '../../controllers/admin_dashboard_notifier.dart';
@@ -203,7 +202,6 @@ class TrainerApplicationsTab extends ConsumerWidget {
   }
 
   void _showRejectDialog(BuildContext context, WidgetRef ref, String appId) {
-    final controller = ref.read(adminDashboardNotifierProvider.notifier);
     final notesController = TextEditingController();
 
     showDialog<void>(

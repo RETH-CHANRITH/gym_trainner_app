@@ -1,9 +1,7 @@
-import 'package:get/get.dart';
-import '../controllers/favorite_controller.dart';
+import '../../../routes/bindings_shim.dart';
 
 class FavoriteBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<FavoriteController>(() => FavoriteController());
   }
 }

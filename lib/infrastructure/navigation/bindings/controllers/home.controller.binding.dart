@@ -1,6 +1,4 @@
-import 'package:get/get.dart';
-
-import 'package:gym_trainer/app/modules/home/controllers/home_controller.dart';
+import '../../../../app/routes/bindings_shim.dart';
 
 class HomeControllerBinding extends Bindings {
   @override

@@ -1,11 +1,7 @@
-import 'package:get/get.dart';
-import '../controllers/trainer_availability_controller.dart';
+import '../../../routes/bindings_shim.dart';
 
 class TrainerAvailabilityBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<TrainerAvailabilityController>(
-      () => TrainerAvailabilityController(),
-    );
   }
 }

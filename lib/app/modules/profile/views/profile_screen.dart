@@ -168,7 +168,7 @@ class ProfileScreen extends ConsumerWidget {
       ),
       child: Material(
         color: Colors.transparent,
-          child: InkWell(
+        child: InkWell(
           borderRadius: BorderRadius.circular(24),
           onTap: () => _handleMenuTap(context, 'Edit Profile'),
           child: Padding(
@@ -212,7 +212,6 @@ class ProfileScreen extends ConsumerWidget {
                                     size: 32,
                                   ),
                                 ),
-                          ),
                         ),
                       ),
                     ),
@@ -243,6 +242,7 @@ class ProfileScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(width: 16),
+
                 // Info
                 Expanded(
                   child: Column(
@@ -261,46 +261,46 @@ class ProfileScreen extends ConsumerWidget {
                         (profile.email ?? '').isNotEmpty ? profile.email! : 'No email linked',
                         style: TextStyle(color: muted, fontSize: 12),
                       ),
-                        const SizedBox(height: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                neon.withOpacity(0.15),
-                                neon.withOpacity(0.05),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: neon.withOpacity(0.3)),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                CupertinoIcons.rosette,
-                                color: neon,
-                                size: 14,
-                              ),
-                              SizedBox(width: 5),
-                              Text(
-                                'Premium',
-                                style: TextStyle(
-                                  color: neon,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              neon.withOpacity(0.15),
+                              neon.withOpacity(0.05),
                             ],
                           ),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: neon.withOpacity(0.3)),
                         ),
-                      ],
-                    ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Icon(
+                              CupertinoIcons.rosette,
+                              color: neon,
+                              size: 14,
+                            ),
+                            SizedBox(width: 5),
+                            Text(
+                              'Premium',
+                              style: TextStyle(
+                                color: neon,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+
                 Icon(CupertinoIcons.pencil, color: muted, size: 20),
               ],
             ),

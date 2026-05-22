@@ -186,7 +186,7 @@ class WalletController extends Notifier<WalletState> {
     _pushNotification(
       title: 'Deposit Successful',
       body:
-          '\$${amount.toStringAsFixed(0)} has been added to your wallet. New balance: \$${balance.value.toStringAsFixed(2)}.',
+          '\$${amount.toStringAsFixed(0)} has been added to your wallet. New balance: \$${state.balance.toStringAsFixed(2)}.',
       icon: 'payment',
       color: 'neon',
     );

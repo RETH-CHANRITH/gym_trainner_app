@@ -1,11 +1,7 @@
-import 'package:get/get.dart';
-import '../controllers/height_input_controller.dart';
+import '../../../routes/bindings_shim.dart';
 
 class HeightInputBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<HeightInputController>(
-      () => HeightInputController(),
-    );
   }
 }

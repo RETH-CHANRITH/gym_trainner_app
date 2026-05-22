@@ -4,7 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../services/snackbar_service.dart';
-import '../../../routes/app_routes.dart';
+import '../../../routes/app_pages.dart';
 import '../../../routes/app_router.dart';
 
 class AdminDashboardState {
@@ -140,7 +140,18 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
     // Initialize with defaults, then start listeners
     state = const AdminDashboardState();
     _init();
+    ref.onDispose(() {
+      _kpiRecomputeDebounce?.cancel();
+      _activityRecomputeDebounce?.cancel();
+      for (final s in _subscriptions) {
+        s.cancel();
+      }
+    });
     return state;
+  }
+
+  void setCurrentTab(int index) {
+    state = state.copyWith(currentTab: index);
   }
 
   void _init() {
@@ -152,15 +163,7 @@ class AdminDashboardNotifier extends Notifier<AdminDashboardState> {
     _listenCollections();
   }
 
-  @override
-  void dispose() {
-    _kpiRecomputeDebounce?.cancel();
-    _activityRecomputeDebounce?.cancel();
-    for (final s in _subscriptions) {
-      s.cancel();
-    }
-    super.dispose();
-  }
+  // cleanup handled via ref.onDispose in build()
 
   void _listenCollections() {
     const int limit = 120;

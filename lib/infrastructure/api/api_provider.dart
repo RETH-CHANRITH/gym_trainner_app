@@ -3,7 +3,7 @@ import 'package:gym_trainer/infrastructure/api/api_client.dart';
 import 'package:gym_trainer/infrastructure/api/repositories.dart';
 
 /// Riverpod providers for API client and repositories.
-/// Use these providers (read/watch) from widgets and controllers instead of Get.put/find.
+/// Use these providers (read/watch) from widgets and controllers.
 
 final apiClientProvider = Provider<ApiClient>((ref) {
   return ApiClient(

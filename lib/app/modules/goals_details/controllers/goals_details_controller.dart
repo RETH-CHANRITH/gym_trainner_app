@@ -1,35 +1,60 @@
-import 'package:get/get.dart';
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class GoalsDetailsController extends GetxController {
+class GoalsDetailsState {
+  const GoalsDetailsState({this.goalsCount = 0, this.goals = const []});
+
+  final int goalsCount;
+  final List<Map<String, dynamic>> goals;
+
+  GoalsDetailsState copyWith({int? goalsCount, List<Map<String, dynamic>>? goals}) {
+    return GoalsDetailsState(
+      goalsCount: goalsCount ?? this.goalsCount,
+      goals: goals ?? this.goals,
+    );
+  }
+}
+
+final goalsDetailsControllerProvider =
+    NotifierProvider<GoalsDetailsController, GoalsDetailsState>(
+      GoalsDetailsController.new,
+    );
+
+class GoalsDetailsController extends Notifier<GoalsDetailsState> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-
-  var goalsCount = 0.obs;
-  var goals = <Map<String, dynamic>>[].obs;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _subscription;
 
   @override
-  void onInit() {
-    super.onInit();
+  GoalsDetailsState build() {
     _listenToGoalsData();
+    ref.onDispose(() {
+      _subscription?.cancel();
+    });
+    return const GoalsDetailsState();
   }
 
   void _listenToGoalsData() {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
-    _firestore.collection('users').doc(user.uid).snapshots().listen((doc) {
-      if (!doc.exists) return;
-      final data = doc.data() ?? const <String, dynamic>{};
+    _subscription = _firestore
+        .collection('users')
+        .doc(user.uid)
+        .snapshots()
+        .listen((doc) {
+          if (!doc.exists) return;
+          final data = doc.data() ?? const <String, dynamic>{};
 
-      goalsCount.value = (data['goalsCount'] as num?)?.toInt() ?? 0;
-
-      // Generate sample goals for display
-      _generateSampleGoals();
-    });
+          final count = (data['goalsCount'] as num?)?.toInt() ?? 0;
+          final goals = _buildSampleGoals(count);
+          state = state.copyWith(goalsCount: count, goals: goals);
+        });
   }
 
-  void _generateSampleGoals() {
+  List<Map<String, dynamic>> _buildSampleGoals(int count) {
     final sampleGoals = <Map<String, dynamic>>[
       {
         'title': 'Build Upper Body Strength',
@@ -68,14 +93,7 @@ class GoalsDetailsController extends GetxController {
       },
     ];
 
-    // Only show first goalsCount items or all if count is greater
-    if (goalsCount.value > 0) {
-      goals.assignAll(sampleGoals.take(goalsCount.value).toList());
-    }
-  }
-
-  @override
-  void onClose() {
-    super.onClose();
+    if (count <= 0) return const [];
+    return sampleGoals.take(count).toList();
   }
 }

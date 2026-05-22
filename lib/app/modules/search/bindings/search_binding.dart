@@ -1,9 +1,7 @@
-import 'package:get/get.dart';
-import '../controllers/search_controller.dart';
+import '../../../routes/bindings_shim.dart';
 
 class SearchBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<SearchController>(() => SearchController());
   }
 }

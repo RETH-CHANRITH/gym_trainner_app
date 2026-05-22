@@ -6,7 +6,7 @@ import 'package:gym_trainer/app/modules/favorite/bindings/favorite_binding.dart'
 // ...existing code...
 import 'routes.dart';
 
-// Local lightweight GetPage shim to avoid a hard dependency on GetX during migration.
+// Local lightweight route descriptor shim used by navigation config.
 class GetPage {
   final String name;
   final Widget Function() page;

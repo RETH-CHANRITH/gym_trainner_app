@@ -1,17 +1,22 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../config/glass_ui.dart';
+import '../../../routes/app_router.dart';
 import '../controllers/trainer_availability_controller.dart';
 
-class TrainerAvailabilityView extends GetView<TrainerAvailabilityController> {
+class TrainerAvailabilityView extends ConsumerWidget {
   const TrainerAvailabilityView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(trainerAvailabilityControllerProvider);
+    final controller = ref.read(trainerAvailabilityControllerProvider.notifier);
+    final activeCount =
+        state.availability.values.where((day) => day.active).length;
     return Scaffold(
       backgroundColor: kInk,
       extendBodyBehindAppBar: true,
@@ -55,26 +60,24 @@ class TrainerAvailabilityView extends GetView<TrainerAvailabilityController> {
                               ),
                             ],
                           ),
-                          Obx(
-                            () => Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(20),
+                              color: kNeon.withValues(alpha: 0.2),
+                              border: Border.all(
+                                color: kNeon.withValues(alpha: 0.5),
                               ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(20),
-                                color: kNeon.withValues(alpha: 0.2),
-                                border: Border.all(
-                                  color: kNeon.withValues(alpha: 0.5),
-                                ),
-                              ),
-                              child: Text(
-                                '${controller.activeCount} Active',
-                                style: GoogleFonts.dmSans(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: kNeon,
-                                ),
+                            ),
+                            child: Text(
+                              '$activeCount Active',
+                              style: GoogleFonts.dmSans(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: kNeon,
                               ),
                             ),
                           ),
@@ -91,36 +94,34 @@ class TrainerAvailabilityView extends GetView<TrainerAvailabilityController> {
                       right: 10,
                       bottom: 8,
                     ),
-                    child: Obx(
-                      () => GridView.builder(
-                        physics: const NeverScrollableScrollPhysics(),
-                        shrinkWrap: true,
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              childAspectRatio: 1.25,
-                              crossAxisSpacing: 8,
-                              mainAxisSpacing: 8,
-                            ),
-                        itemCount: controller.availability.length,
-                        itemBuilder: (context, index) {
-                          final entry =
-                              controller.availability.entries.toList()[index];
-                          final day = entry.key;
-                          final dayData = entry.value;
-                          return _DayAvailabilityCard(
-                            day: day,
-                            isActive: dayData['active'],
-                            startTime: dayData['startTime'],
-                            endTime: dayData['endTime'],
-                            onToggle: () => controller.toggleDay(day),
-                            onStartTimeChanged:
-                                (time) => controller.setStartTime(day, time),
-                            onEndTimeChanged:
-                                (time) => controller.setEndTime(day, time),
-                          );
-                        },
-                      ),
+                    child: GridView.builder(
+                      physics: const NeverScrollableScrollPhysics(),
+                      shrinkWrap: true,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            childAspectRatio: 1.25,
+                            crossAxisSpacing: 8,
+                            mainAxisSpacing: 8,
+                          ),
+                      itemCount: state.availability.length,
+                      itemBuilder: (context, index) {
+                        final entry =
+                            state.availability.entries.toList()[index];
+                        final day = entry.key;
+                        final dayData = entry.value;
+                        return _DayAvailabilityCard(
+                          day: day,
+                          isActive: dayData.active,
+                          startTime: dayData.startTime,
+                          endTime: dayData.endTime,
+                          onToggle: () => controller.toggleDay(day),
+                          onStartTimeChanged:
+                              (time) => controller.setStartTime(day, time),
+                          onEndTimeChanged:
+                              (time) => controller.setEndTime(day, time),
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -159,9 +160,9 @@ class TrainerAvailabilityView extends GetView<TrainerAvailabilityController> {
 }
 
 // Individual day card
-class _DayAvailabilityCard extends StatefulWidget {
+class _DayAvailabilityCard extends StatelessWidget {
   final String day;
-  final RxBool isActive;
+  final bool isActive;
   final String startTime;
   final String endTime;
   final VoidCallback onToggle;
@@ -178,11 +179,6 @@ class _DayAvailabilityCard extends StatefulWidget {
     required this.onEndTimeChanged,
   });
 
-  @override
-  State<_DayAvailabilityCard> createState() => _DayAvailabilityCardState();
-}
-
-class _DayAvailabilityCardState extends State<_DayAvailabilityCard> {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
@@ -209,83 +205,76 @@ class _DayAvailabilityCardState extends State<_DayAvailabilityCard> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            widget.day,
+                            day,
                             style: GoogleFonts.dmSans(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: Colors.white,
                             ),
                           ),
-                          Obx(
-                            () => Text(
-                              widget.isActive.value ? 'Available' : 'Off',
-                              style: GoogleFonts.dmSans(
-                                fontSize: 8,
-                                color: widget.isActive.value ? kNeon : kMuted,
-                                fontWeight: FontWeight.w600,
-                              ),
+                          Text(
+                            isActive ? 'Available' : 'Off',
+                            style: GoogleFonts.dmSans(
+                              fontSize: 8,
+                              color: isActive ? kNeon : kMuted,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    Obx(
-                      () => Transform.scale(
-                        scale: 0.65,
-                        child: Switch(
-                          value: widget.isActive.value,
-                          onChanged: (_) => widget.onToggle(),
-                          activeColor: kNeon,
-                          inactiveTrackColor: kMuted.withValues(alpha: 0.3),
-                        ),
+                    Transform.scale(
+                      scale: 0.65,
+                      child: Switch(
+                        value: isActive,
+                        onChanged: (_) => onToggle(),
+                        activeColor: kNeon,
+                        inactiveTrackColor: kMuted.withValues(alpha: 0.3),
                       ),
                     ),
                   ],
                 ),
               ),
               // Time pickers (collapsible)
-              Obx(
-                () => AnimatedSize(
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeInOut,
-                  child:
-                      widget.isActive.value
-                          ? Padding(
-                            padding: const EdgeInsets.fromLTRB(5, 1, 5, 4),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  height: 0.5,
-                                  color: Colors.white.withValues(alpha: 0.1),
-                                  margin: const EdgeInsets.only(bottom: 3),
-                                ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Expanded(
-                                      child: _CompactTimePicker(
-                                        label: 'Start',
-                                        time: widget.startTime,
-                                        onTimeChanged:
-                                            widget.onStartTimeChanged,
-                                      ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
+                child:
+                    isActive
+                        ? Padding(
+                          padding: const EdgeInsets.fromLTRB(5, 1, 5, 4),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                height: 0.5,
+                                color: Colors.white.withValues(alpha: 0.1),
+                                margin: const EdgeInsets.only(bottom: 3),
+                              ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Expanded(
+                                    child: _CompactTimePicker(
+                                      label: 'Start',
+                                      time: startTime,
+                                      onTimeChanged: onStartTimeChanged,
                                     ),
-                                    const SizedBox(width: 3),
-                                    Expanded(
-                                      child: _CompactTimePicker(
-                                        label: 'End',
-                                        time: widget.endTime,
-                                        onTimeChanged: widget.onEndTimeChanged,
-                                      ),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Expanded(
+                                    child: _CompactTimePicker(
+                                      label: 'End',
+                                      time: endTime,
+                                      onTimeChanged: onEndTimeChanged,
                                     ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          )
-                          : const SizedBox.shrink(),
-                ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        )
+                        : const SizedBox.shrink(),
               ),
             ],
           ),
