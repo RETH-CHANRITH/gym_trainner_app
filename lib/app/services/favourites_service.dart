@@ -1,18 +1,16 @@
 import 'dart:convert';
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Singleton service that stores the user's favourite trainers reactively.
 /// Any screen can read/toggle favourites and the Favourites page updates live.
-class FavouritesService extends GetxService {
+class FavouritesService extends ChangeNotifier {
   static const _kKey = 'favourites_list';
 
   /// Reactive list of favourite trainer maps.
-  final favourites = <Map<String, dynamic>>[].obs;
+  final List<Map<String, dynamic>> favourites = [];
 
-  @override
-  void onInit() {
-    super.onInit();
+  FavouritesService() {
     _load();
   }
 
@@ -29,6 +27,7 @@ class FavouritesService extends GetxService {
       favourites.add(_normalise(trainer));
     }
     _save();
+    notifyListeners();
   }
 
   // ─── Normalise varying trainer map shapes into one canonical shape ────────
@@ -60,7 +59,8 @@ class FavouritesService extends GetxService {
     final raw = prefs.getString(_kKey);
     if (raw != null) {
       final decoded = jsonDecode(raw) as List;
-      favourites.assignAll(decoded.cast<Map<String, dynamic>>());
+      favourites.addAll(decoded.cast<Map<String, dynamic>>());
+      notifyListeners();
     }
   }
 

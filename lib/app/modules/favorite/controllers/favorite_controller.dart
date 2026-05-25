@@ -1,5 +1,5 @@
-import 'package:get/get.dart';
+import 'package:flutter/material.dart';
 
-class FavoriteController extends GetxController {
+class FavoriteController extends ChangeNotifier {
   // Add your favorite logic here
 }

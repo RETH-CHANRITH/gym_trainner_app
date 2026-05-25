@@ -1,36 +1,37 @@
-import 'package:get/get.dart';
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import '../../../services/bookings_service.dart';
 
-class BookSessionController extends GetxController {
-  var selectedDate = Rx<DateTime?>(null);
-  var selectedSlot = RxString('');
-  var selectedType = RxString('1-on-1');
-  var trainerName = 'Alex Carter'.obs;
-  var specialty = 'Strength & HIIT'.obs;
-  var portrait = RxnInt();
-  var price = 65.obs;
-  var isSubmitting = false.obs;
+class BookSessionController extends ChangeNotifier {
+  DateTime? selectedDate;
+  String selectedSlot = '';
+  String selectedType = '1-on-1';
+  String trainerName = 'Alex Carter';
+  String specialty = 'Strength & HIIT';
+  int? portrait;
+  int price = 65;
+  bool isSubmitting = false;
 
   final List<String> sessionTypes = ['1-on-1', 'Group', 'Online'];
 
-  BookingsService get _bookings => Get.find<BookingsService>();
+  final BookingsService _bookings;
 
-  @override
-  void onInit() {
-    super.onInit();
-    final args = Get.arguments;
-    if (args is Map<String, dynamic>) {
-      trainerName.value = args['name'] as String? ?? trainerName.value;
-      specialty.value = args['specialty'] as String? ?? specialty.value;
-      portrait.value = args['portrait'] as int?;
-      price.value = (args['price'] as int?) ?? price.value;
+  BookSessionController(this._bookings) {
+    final ctx = appNavigatorKey.currentContext;
+    final args = ctx != null ? ModalRoute.of(ctx)?.settings.arguments as Map<String, dynamic>? : null;
+    if (args != null) {
+      trainerName = args['name'] as String? ?? trainerName;
+      specialty = args['specialty'] as String? ?? specialty;
+      portrait = args['portrait'] as int?;
+      price = (args['price'] as int?) ?? price;
       final initialType = args['type'] as String?;
       if (initialType != null && sessionTypes.contains(initialType)) {
-        selectedType.value = initialType;
+        selectedType = initialType;
       }
       final initialTime = args['time'] as String?;
       if (initialTime != null) {
-        selectedSlot.value = initialTime;
+        selectedSlot = initialTime;
       }
     }
   }
@@ -56,14 +57,27 @@ class BookSessionController extends GetxController {
     {'time': '08:00 PM', 'available': true},
   ];
 
-  void pickDate(DateTime date) => selectedDate.value = date;
-  void pickQuickDate(int daysFromNow) =>
-      selectedDate.value = DateTime.now().add(Duration(days: daysFromNow));
-  void pickSlot(String slot) => selectedSlot.value = slot;
-  void pickType(String type) => selectedType.value = type;
+  void pickDate(DateTime date) {
+    selectedDate = date;
+    notifyListeners();
+  }
 
-  bool get canConfirm =>
-      selectedDate.value != null && selectedSlot.value.isNotEmpty;
+  void pickQuickDate(int daysFromNow) {
+    selectedDate = DateTime.now().add(Duration(days: daysFromNow));
+    notifyListeners();
+  }
+
+  void pickSlot(String slot) {
+    selectedSlot = slot;
+    notifyListeners();
+  }
+
+  void pickType(String type) {
+    selectedType = type;
+    notifyListeners();
+  }
+
+  bool get canConfirm => selectedDate != null && selectedSlot.isNotEmpty;
 
   String _formatBookingDate(DateTime date) {
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -88,51 +102,39 @@ class BookSessionController extends GetxController {
   }
 
   void confirmBooking() {
-    if (isSubmitting.value) return;
-    if (selectedDate.value == null || selectedSlot.value.isEmpty) {
-      Get.snackbar(
-        'Incomplete',
-        'Please select a date and time slot',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+    if (isSubmitting) return;
+    if (selectedDate == null || selectedSlot.isEmpty) {
+      showAppSnackBar('Incomplete', 'Please select a date and time slot');
       return;
     }
-
-    final formattedDate = _formatBookingDate(selectedDate.value!);
+    final formattedDate = _formatBookingDate(selectedDate!);
     final hasConflict = _bookings.hasUpcomingConflict(
-      trainer: trainerName.value,
+      trainer: trainerName,
       date: formattedDate,
-      time: selectedSlot.value,
+      time: selectedSlot,
     );
     if (hasConflict) {
-      Get.snackbar(
-        'Already Booked',
-        'You already have this session in upcoming bookings.',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      showAppSnackBar('Already Booked', 'You already have this session in upcoming bookings.');
       return;
     }
 
-    isSubmitting.value = true;
+    isSubmitting = true;
 
     _bookings.addBooking({
-      'trainer': trainerName.value,
-      'specialty': specialty.value,
+      'trainer': trainerName,
+      'specialty': specialty,
       'date': formattedDate,
-      'time': selectedSlot.value,
-      'type': selectedType.value,
+      'time': selectedSlot,
+      'type': selectedType,
       'status': 'pending',
-      'portrait': portrait.value,
-      'price': price.value,
+      'portrait': portrait,
+      'price': price,
       'paid': false,
     });
 
-    Get.snackbar(
-      'Booking Confirmed',
-      '${trainerName.value} has been added to your upcoming bookings.',
-      snackPosition: SnackPosition.BOTTOM,
-    );
-    isSubmitting.value = false;
-    Get.offNamed('/my-bookings', arguments: {'tab': 0});
+    showAppSnackBar('Booking Confirmed', '$trainerName has been added to your upcoming bookings.');
+    isSubmitting = false;
+    notifyListeners();
+    navigateToNamedReplace('/my-bookings', arguments: {'tab': 0});
   }
 }

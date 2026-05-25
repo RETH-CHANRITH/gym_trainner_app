@@ -1,23 +1,9 @@
-import 'package:get/get.dart';
+import 'package:flutter/material.dart';
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
 
-class GetStartedController extends GetxController {
-  @override
-  void onInit() {
-    super.onInit();
-  }
-
-  @override
-  void onReady() {
-    super.onReady();
-  }
-
-  @override
-  void onClose() {
-    super.onClose();
-  }
-
+class GetStartedController extends ChangeNotifier {
   void startProfile() {
     // Navigate to Gender Selection screen
-    Get.toNamed('/gender-selection');
+    navigateToNamed('/gender-selection');
   }
 }

@@ -1,16 +1,17 @@
-import 'package:get/get.dart';
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 
-class GoalsDetailsController extends GetxController {
+class GoalsDetailsController extends ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  var goalsCount = 0.obs;
-  var goals = <Map<String, dynamic>>[].obs;
+  int goalsCount = 0;
+  List<Map<String, dynamic>> goals = [];
 
-  @override
-  void onInit() {
-    super.onInit();
+  StreamSubscription? _sub;
+
+  GoalsDetailsController() {
     _listenToGoalsData();
   }
 
@@ -18,14 +19,15 @@ class GoalsDetailsController extends GetxController {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
-    _firestore.collection('users').doc(user.uid).snapshots().listen((doc) {
+    _sub = _firestore.collection('users').doc(user.uid).snapshots().listen((doc) {
       if (!doc.exists) return;
       final data = doc.data() ?? const <String, dynamic>{};
 
-      goalsCount.value = (data['goalsCount'] as num?)?.toInt() ?? 0;
+      goalsCount = (data['goalsCount'] as num?)?.toInt() ?? 0;
 
       // Generate sample goals for display
       _generateSampleGoals();
+      notifyListeners();
     });
   }
 
@@ -69,13 +71,16 @@ class GoalsDetailsController extends GetxController {
     ];
 
     // Only show first goalsCount items or all if count is greater
-    if (goalsCount.value > 0) {
-      goals.assignAll(sampleGoals.take(goalsCount.value).toList());
+    if (goalsCount > 0) {
+      goals = sampleGoals.take(goalsCount).toList();
+    } else {
+      goals = [];
     }
   }
 
   @override
-  void onClose() {
-    super.onClose();
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
   }
 }

@@ -1,8 +1,11 @@
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
+import 'package:flutter/material.dart';
 import '../../../services/user_profile_service.dart';
 
-class FitnessGoalController extends GetxController {
-  var selectedGoal = Rx<String?>(null);
+class FitnessGoalController extends ChangeNotifier {
+  final UserProfileService _profile;
+  String? selectedGoal;
 
   final goals = [
     {'id': 'weight_loss', 'label': 'Weight Loss', 'icon': '⚖️'},
@@ -11,26 +14,29 @@ class FitnessGoalController extends GetxController {
     {'id': 'flexibility', 'label': 'Improve Flexibility', 'icon': '🧘'},
   ];
 
+  FitnessGoalController(this._profile);
+
   void selectGoal(String goal) {
-    selectedGoal.value = goal;
+    selectedGoal = goal;
+    notifyListeners();
   }
 
   void nextStep() {
-    if (selectedGoal.value != null) {
+    if (selectedGoal != null) {
       final label =
           goals.firstWhere(
-                (g) => g['id'] == selectedGoal.value,
-                orElse: () => {'label': selectedGoal.value!},
+                (g) => g['id'] == selectedGoal,
+                orElse: () => {'label': selectedGoal!},
               )['label']
               as String;
-      Get.find<UserProfileService>().fitnessGoal.value = label;
-      Get.toNamed('/activity-level');
+      _profile.fitnessGoal.value = label;
+      navigateToNamed('/activity-level');
     } else {
-      Get.snackbar('Error', 'Please select your fitness goal');
+      showAppSnackBar('Error', 'Please select your fitness goal');
     }
   }
 
   void goBack() {
-    Get.back();
+    navigateBack();
   }
 }

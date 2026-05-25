@@ -1,9 +1,11 @@
 import 'dart:convert';
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
+// GetX removed for DI. Notifications controller is injected via constructor.
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../notifications/controllers/notifications_controller.dart';
 
-class WalletController extends GetxController {
+class WalletController extends ChangeNotifier {
   static const _kBalance = 'wallet_balance';
   static const _kSpent = 'wallet_spent';
   static const _kSessions = 'wallet_sessions';
@@ -11,13 +13,13 @@ class WalletController extends GetxController {
   static const _kTxList = 'wallet_transactions';
 
   // ─── Reactive state ───────────────────────────────────────────────────────
-  var balance = 255.0.obs;
-  var spentThisMonth = 270.0.obs;
-  var totalSessions = 7.obs;
-  var topUps = 2.obs;
+    double balance = 255.0;
+    double spentThisMonth = 270.0;
+    int totalSessions = 7;
+    int topUps = 2;
 
-  final transactions =
-      <Map<String, dynamic>>[
+    final List<Map<String, dynamic>> transactions =
+      [
         {
           'title': 'Session — Alex Carter',
           'date': 'Mar 6, 2026',
@@ -65,7 +67,7 @@ class WalletController extends GetxController {
           'type': 'debit',
           'portrait': 13,
         },
-      ].obs;
+      ];
 
   /// Groups all session debits by trainer name → total paid + session count.
   List<Map<String, dynamic>> get trainerSummary {
@@ -94,73 +96,68 @@ class WalletController extends GetxController {
 
   // ─── Actions ──────────────────────────────────────────────────────────────
 
-  @override
-  void onInit() {
-    super.onInit();
+  final NotificationsController? _notifications;
+
+  WalletController([this._notifications]) {
     _load();
   }
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    balance.value = prefs.getDouble(_kBalance) ?? balance.value;
-    spentThisMonth.value = prefs.getDouble(_kSpent) ?? spentThisMonth.value;
-    totalSessions.value = prefs.getInt(_kSessions) ?? totalSessions.value;
-    topUps.value = prefs.getInt(_kTopUps) ?? topUps.value;
+    balance = prefs.getDouble(_kBalance) ?? balance;
+    spentThisMonth = prefs.getDouble(_kSpent) ?? spentThisMonth;
+    totalSessions = prefs.getInt(_kSessions) ?? totalSessions;
+    topUps = prefs.getInt(_kTopUps) ?? topUps;
     final raw = prefs.getString(_kTxList);
     if (raw != null) {
       final List<dynamic> decoded = jsonDecode(raw);
-      transactions.value =
-          decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      transactions
+        ..clear()
+        ..addAll(decoded.map((e) => Map<String, dynamic>.from(e as Map)));
     }
+    notifyListeners();
   }
 
   Future<void> _save() async {
     final prefs = await SharedPreferences.getInstance();
-    prefs.setDouble(_kBalance, balance.value);
-    prefs.setDouble(_kSpent, spentThisMonth.value);
-    prefs.setInt(_kSessions, totalSessions.value);
-    prefs.setInt(_kTopUps, topUps.value);
-    prefs.setString(_kTxList, jsonEncode(transactions.toList()));
+    prefs.setDouble(_kBalance, balance);
+    prefs.setDouble(_kSpent, spentThisMonth);
+    prefs.setInt(_kSessions, totalSessions);
+    prefs.setInt(_kTopUps, topUps);
+    prefs.setString(_kTxList, jsonEncode(transactions));
   }
 
   void addFunds(double amount) {
-    balance.value += amount;
-    topUps.value += 1;
+    balance += amount;
+    topUps += 1;
     transactions.insert(0, {
       'title': 'Top-up via Card',
       'date': _today(),
       'amount': amount.toInt(),
       'type': 'credit',
     });
+    notifyListeners();
     _save();
     _pushNotification(
       title: 'Deposit Successful',
       body:
-          '\$${amount.toStringAsFixed(0)} has been added to your wallet. New balance: \$${balance.value.toStringAsFixed(2)}.',
+          '\$${amount.toStringAsFixed(0)} has been added to your wallet. New balance: \$${balance.toStringAsFixed(2)}.',
       icon: 'payment',
       color: 'neon',
     );
-    Get.snackbar(
-      'Funds Added',
-      '\$${amount.toStringAsFixed(0)} added to your wallet.',
-      snackPosition: SnackPosition.BOTTOM,
-    );
+    showAppSnackBar('Funds Added', '\$${amount.toStringAsFixed(0)} added to your wallet.');
   }
 
   /// Deducts [amount] from the wallet to pay for a trainer session.
   /// Returns true if successful, false if insufficient balance.
   bool payForSession(String trainerName, int amount, {int? portrait}) {
-    if (amount > balance.value) {
-      Get.snackbar(
-        'Insufficient Balance',
-        'Top up your wallet to pay for this session.',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+    if (amount > balance) {
+      showAppSnackBar('Insufficient Balance', 'Top up your wallet to pay for this session.');
       return false;
     }
-    balance.value -= amount;
-    spentThisMonth.value += amount;
-    totalSessions.value += 1;
+    balance -= amount;
+    spentThisMonth += amount;
+    totalSessions += 1;
     transactions.insert(0, {
       'title': 'Session — $trainerName',
       'date': _today(),
@@ -168,26 +165,24 @@ class WalletController extends GetxController {
       'type': 'debit',
       if (portrait != null) 'portrait': portrait,
     });
+    notifyListeners();
     _save();
     return true;
   }
 
   void withdraw(double amount) {
-    if (amount > balance.value) {
-      Get.snackbar(
-        'Insufficient Balance',
-        'You don\'t have enough funds.',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+    if (amount > balance) {
+      showAppSnackBar('Insufficient Balance', 'You don\'t have enough funds.');
       return;
     }
-    balance.value -= amount;
+    balance -= amount;
     transactions.insert(0, {
       'title': 'Withdrawal',
       'date': _today(),
       'amount': -amount.toInt(),
       'type': 'debit',
     });
+    notifyListeners();
     _save();
     _pushNotification(
       title: 'Withdrawal Submitted',
@@ -196,11 +191,7 @@ class WalletController extends GetxController {
       icon: 'payment',
       color: 'sky',
     );
-    Get.snackbar(
-      'Withdrawal Submitted',
-      '\$${amount.toStringAsFixed(0)} will arrive in 1-3 business days.',
-      snackPosition: SnackPosition.BOTTOM,
-    );
+    showAppSnackBar('Withdrawal Submitted', '\$${amount.toStringAsFixed(0)} will arrive in 1-3 business days.');
   }
 
   void _pushNotification({
@@ -209,8 +200,8 @@ class WalletController extends GetxController {
     required String icon,
     required String color,
   }) {
-    if (Get.isRegistered<NotificationsController>()) {
-      Get.find<NotificationsController>().addNotification({
+    if (_notifications != null) {
+      _notifications.addNotification({
         'title': title,
         'body': body,
         'time': 'Just now',

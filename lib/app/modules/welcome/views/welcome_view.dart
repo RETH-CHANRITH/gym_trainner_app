@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../config/glass_ui.dart';
-import '../controllers/welcome_controller.dart';
+import '../../../providers/app_providers.dart';
 
 // ─── Design Tokens (matching home_view) ────────────────────────────────────────
 const Color ink = Color(0xFF0A0A0F);
@@ -16,11 +16,12 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class WelcomeView extends GetView<WelcomeController> {
+class WelcomeView extends ConsumerWidget {
   const WelcomeView({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(welcomeControllerProvider);
     return Scaffold(
       backgroundColor: ink,
       body: Stack(
@@ -98,7 +99,7 @@ class WelcomeView extends GetView<WelcomeController> {
                 ),
 
                 // Bottom section with button
-                Padding(
+                  Padding(
                   padding: const EdgeInsets.only(
                     bottom: 50.0,
                     left: 30,

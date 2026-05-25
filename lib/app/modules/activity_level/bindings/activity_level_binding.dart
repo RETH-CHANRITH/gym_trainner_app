@@ -1,11 +1,7 @@
 import 'package:get/get.dart';
-import '../controllers/activity_level_controller.dart';
 
 class ActivityLevelBinding extends Bindings {
+  /// No-op binding: controllers are provided via Riverpod providers.
   @override
-  void dependencies() {
-    Get.lazyPut<ActivityLevelController>(
-      () => ActivityLevelController(),
-    );
-  }
+  void dependencies() {}
 }

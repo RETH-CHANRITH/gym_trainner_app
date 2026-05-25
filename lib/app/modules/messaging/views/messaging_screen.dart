@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+// Using Navigator instead of Get for view navigation
 import '../../../../config/glass_ui.dart';
 
 // ─── Design Tokens ─────────────────────────────────────────────────────────
@@ -331,7 +331,7 @@ class _MessagingScreenState extends State<MessagingScreen> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(20),
-            onTap: () => Get.toNamed('/message-screen', arguments: conv),
+            onTap: () => Navigator.of(context).pushNamed('/message-screen', arguments: conv),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Row(

@@ -1,17 +1,18 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../controllers/fitness_goal_controller.dart';
+import '../../../providers/app_providers.dart';
 import '../../../../config/glass_ui.dart';
 
 // ─── Design Tokens (matching home_view) ────────────────────────────────────
-class FitnessGoalView extends GetView<FitnessGoalController> {
+class FitnessGoalView extends ConsumerWidget {
   const FitnessGoalView({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(fitnessGoalControllerProvider);
     return Scaffold(
       backgroundColor: kInk,
       extendBodyBehindAppBar: true,
@@ -55,67 +56,55 @@ class FitnessGoalView extends GetView<FitnessGoalController> {
                       itemCount: controller.goals.length,
                       itemBuilder: (context, index) {
                         final goal = controller.goals[index];
-                        return Obx(() {
-                          final isSelected =
-                              controller.selectedGoal.value == goal['id'];
-                          return GestureDetector(
-                            onTap:
-                                () =>
-                                    controller.selectGoal(goal['id'] as String),
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: LiquidTile(
-                                selected: isSelected,
-                                accent: kLilac,
-                                child: Row(
-                                  children: [
-                                    Text(
-                                      goal['icon'] as String,
-                                      style: const TextStyle(fontSize: 26),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      child: Text(
-                                        goal['label'] as String,
-                                        style: GoogleFonts.dmSans(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w600,
-                                          color:
-                                              isSelected
-                                                  ? kLilac
-                                                  : Colors.white,
-                                        ),
+                        final isSelected = controller.selectedGoal == goal['id'];
+                        return GestureDetector(
+                          onTap: () => controller.selectGoal(goal['id'] as String),
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: LiquidTile(
+                              selected: isSelected,
+                              accent: kLilac,
+                              child: Row(
+                                children: [
+                                  Text(
+                                    goal['icon'] as String,
+                                    style: const TextStyle(fontSize: 26),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Text(
+                                      goal['label'] as String,
+                                      style: GoogleFonts.dmSans(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: isSelected ? kLilac : Colors.white,
                                       ),
                                     ),
-                                    Container(
-                                      width: 22,
-                                      height: 22,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: isSelected ? kLilac : kMuted,
-                                          width: 2,
-                                        ),
-                                        color:
-                                            isSelected
-                                                ? kLilac
-                                                : Colors.transparent,
+                                  ),
+                                  Container(
+                                    width: 22,
+                                    height: 22,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: isSelected ? kLilac : kMuted,
+                                        width: 2,
                                       ),
-                                      child:
-                                          isSelected
-                                              ? const Icon(
-                                                Icons.check,
-                                                color: kInk,
-                                                size: 14,
-                                              )
-                                              : null,
+                                      color: isSelected ? kLilac : Colors.transparent,
                                     ),
-                                  ],
-                                ),
+                                    child: isSelected
+                                        ? const Icon(
+                                          Icons.check,
+                                          color: kInk,
+                                          size: 14,
+                                        )
+                                        : null,
+                                  ),
+                                ],
                               ),
                             ),
-                          );
-                        });
+                          ),
+                        );
                       },
                     ),
                   ),

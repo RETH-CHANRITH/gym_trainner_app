@@ -1,19 +1,25 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
 
-class SearchController extends GetxController {
+class SearchController extends ChangeNotifier {
   SearchController({FirebaseFirestore? firestore})
-    : _firestore = firestore ?? FirebaseFirestore.instance;
+      : _firestore = firestore ?? FirebaseFirestore.instance {
+    _listenTrainersRealtime();
+    _listenPostsRealtime();
+    _recompute();
+  }
 
   final FirebaseFirestore _firestore;
 
-  final query = RxString('');
-  final selectedSpecialty = RxString('All');
-  final minRating = RxDouble(0.0);
-  final maxPrice = RxDouble(200.0);
-  final isLoading = true.obs;
+  String query = '';
+  String selectedSpecialty = 'All';
+  double minRating = 0.0;
+  double maxPrice = 200.0;
+  bool isLoading = true;
 
   final List<String> specialties = [
     'All',
@@ -25,34 +31,22 @@ class SearchController extends GetxController {
     'Powerlifting',
   ];
 
-  final allTrainers = <Map<String, dynamic>>[].obs;
-  final allPosts = <Map<String, dynamic>>[].obs;
+  List<Map<String, dynamic>> allTrainers = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> allPosts = <Map<String, dynamic>>[];
 
   final _trainerUsersByUid = <String, Map<String, dynamic>>{};
   final _trainerProfilesByUid = <String, Map<String, dynamic>>{};
   final _subs = <StreamSubscription<dynamic>>[];
 
-  final filtered = <Map<String, dynamic>>[].obs;
-  final filteredPosts = <Map<String, dynamic>>[].obs;
+  List<Map<String, dynamic>> filtered = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> filteredPosts = <Map<String, dynamic>>[];
 
   @override
-  void onInit() {
-    super.onInit();
-    _listenTrainersRealtime();
-    _listenPostsRealtime();
-    _recompute();
-    ever(query, (_) => _recompute());
-    ever(selectedSpecialty, (_) => _recompute());
-    ever(minRating, (_) => _recompute());
-    ever(maxPrice, (_) => _recompute());
-  }
-
-  @override
-  void onClose() {
+  void dispose() {
     for (final sub in _subs) {
       sub.cancel();
     }
-    super.onClose();
+    super.dispose();
   }
 
   void _listenTrainersRealtime() {
@@ -70,7 +64,8 @@ class SearchController extends GetxController {
               _rebuildTrainerCatalog();
             },
             onError: (_) {
-              isLoading.value = false;
+              isLoading = false;
+              notifyListeners();
             },
           ),
     );
@@ -88,7 +83,8 @@ class SearchController extends GetxController {
               _rebuildTrainerCatalog();
             },
             onError: (_) {
-              isLoading.value = false;
+              isLoading = false;
+              notifyListeners();
             },
           ),
     );
@@ -111,12 +107,13 @@ class SearchController extends GetxController {
                   b['createdAt'] ?? b['createdAtClient'],
                 ).compareTo(_toEpochMs(a['createdAt'] ?? a['createdAtClient'])),
               );
-              allPosts.assignAll(mapped);
+              allPosts = mapped;
               _recompute();
-              isLoading.value = false;
+              isLoading = false;
+              notifyListeners();
             },
             onError: (_) {
-              isLoading.value = false;
+              isLoading = false;
             },
           ),
     );
@@ -164,17 +161,18 @@ class SearchController extends GetxController {
       });
     }
 
-    allTrainers.assignAll(merged);
+    allTrainers = merged;
     _recompute();
-    isLoading.value = false;
+    isLoading = false;
+    notifyListeners();
   }
 
   void _recompute() {
-    final rawQuery = query.value.trim().toLowerCase();
-    final spec = selectedSpecialty.value.toLowerCase();
+    final rawQuery = query.trim().toLowerCase();
+    final spec = selectedSpecialty.toLowerCase();
 
-    filtered.value =
-        allTrainers.where((t) {
+    filtered =
+      allTrainers.where((t) {
           final name = (t['name'] ?? '').toString().toLowerCase();
           final specialty = (t['specialty'] ?? '').toString().toLowerCase();
           final extraSpecs =
@@ -190,14 +188,14 @@ class SearchController extends GetxController {
               spec == 'all' ||
               specialty.contains(spec) ||
               extraSpecs.contains(spec);
-          final matchRating = _toDouble(t['rating']) >= minRating.value;
-          final matchPrice =
-              _toDouble(t['pricePerHour'] ?? t['price']) <= maxPrice.value;
+            final matchRating = _toDouble(t['rating']) >= minRating;
+            final matchPrice =
+              _toDouble(t['pricePerHour'] ?? t['price']) <= maxPrice;
           return matchQuery && matchSpecialty && matchRating && matchPrice;
         }).toList();
 
-    filteredPosts.value =
-        allPosts.where((post) {
+    filteredPosts =
+      allPosts.where((post) {
           final trainer = findTrainerForPost(post);
           final trainerSpec =
               (trainer?['specialty'] ?? post['category'] ?? '').toString();
@@ -223,9 +221,9 @@ class SearchController extends GetxController {
           final matchQuery = rawQuery.isEmpty || postBlob.contains(rawQuery);
           final matchSpecialty =
               spec == 'all' || trainerSpec.toLowerCase().contains(spec);
-          final matchRating =
-              trainer == null || trainerRating >= minRating.value;
-          final matchPrice = trainer == null || trainerPrice <= maxPrice.value;
+            final matchRating =
+              trainer == null || trainerRating >= minRating;
+            final matchPrice = trainer == null || trainerPrice <= maxPrice;
 
           return matchQuery && matchSpecialty && matchRating && matchPrice;
         }).toList();
@@ -256,14 +254,14 @@ class SearchController extends GetxController {
   void openTrainerFromPost(Map<String, dynamic> post) {
     final trainer = findTrainerForPost(post);
     if (trainer != null) {
-      Get.toNamed('/trainer-details', arguments: trainer);
+      navigateToNamed('/trainer-details', arguments: trainer);
       return;
     }
 
     final trainerId = (post['trainerId'] ?? '').toString().trim();
     final trainerName = (post['trainerName'] ?? 'Trainer').toString().trim();
 
-    Get.toNamed(
+    navigateToNamed(
       '/trainer-details',
       arguments: {
         'id': trainerId,
@@ -276,8 +274,17 @@ class SearchController extends GetxController {
     );
   }
 
-  void setQuery(String q) => query.value = q;
-  void setSpecialty(String s) => selectedSpecialty.value = s;
+  void setQuery(String q) {
+    query = q;
+    _recompute();
+    notifyListeners();
+  }
+
+  void setSpecialty(String s) {
+    selectedSpecialty = s;
+    _recompute();
+    notifyListeners();
+  }
 
   bool _isProfileAvailable(Map<String, dynamic> profile, dynamic fallback) {
     final raw = profile['availability'];

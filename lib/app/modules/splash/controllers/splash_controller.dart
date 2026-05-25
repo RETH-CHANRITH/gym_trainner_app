@@ -1,15 +1,10 @@
-import 'package:get/get.dart';
+import 'package:flutter/material.dart';
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
 import '../../../routes/app_pages.dart';
 
-class SplashController extends GetxController {
-  @override
-  void onReady() {
-    super.onReady();
-    _navigate();
-  }
-
-  Future<void> _navigate() async {
+class SplashController extends ChangeNotifier {
+  Future<void> start() async {
     await Future.delayed(const Duration(milliseconds: 3000));
-    Get.offAllNamed(Routes.ONBOARDING);
+    navigateToNamedAndRemoveAll(Routes.ONBOARDING);
   }
 }

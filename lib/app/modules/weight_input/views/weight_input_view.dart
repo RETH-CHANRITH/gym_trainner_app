@@ -1,16 +1,17 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../controllers/weight_input_controller.dart';
 import '../../../../config/glass_ui.dart';
+import '../../../providers/app_providers.dart';
 
-class WeightInputView extends GetView<WeightInputController> {
+class WeightInputView extends ConsumerWidget {
   const WeightInputView({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(weightInputControllerProvider);
     return Scaffold(
       backgroundColor: kInk,
       extendBodyBehindAppBar: true,
@@ -56,14 +57,12 @@ class WeightInputView extends GetView<WeightInputController> {
                               (b) => const LinearGradient(
                                 colors: [Colors.white, kNeon],
                               ).createShader(b),
-                          child: Obx(
-                            () => Text(
-                              '${controller.weight.value ?? 70}',
-                              style: const TextStyle(
-                                fontSize: 80,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
+                          child: Text(
+                            '${controller.weight ?? 70}',
+                            style: const TextStyle(
+                              fontSize: 80,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
                             ),
                           ),
                         ),
@@ -86,14 +85,12 @@ class WeightInputView extends GetView<WeightInputController> {
                               enabledThumbRadius: 12,
                             ),
                           ),
-                          child: Obx(
-                            () => Slider(
-                              value: (controller.weight.value ?? 70).toDouble(),
-                              min: 30,
-                              max: 200,
-                              divisions: 170,
-                              onChanged: (v) => controller.setWeight(v.toInt()),
-                            ),
+                          child: Slider(
+                            value: (controller.weight ?? 70).toDouble(),
+                            min: 30,
+                            max: 200,
+                            divisions: 170,
+                            onChanged: (v) => controller.setWeight(v.toInt()),
                           ),
                         ),
                         const SizedBox(height: 24),

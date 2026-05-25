@@ -1,26 +1,26 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../providers/app_providers.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../controllers/splash_controller.dart';
 import '../../../../config/glass_ui.dart';
 
-class SplashView extends GetView<SplashController> {
+class SplashView extends ConsumerWidget {
   const SplashView({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(backgroundColor: kInk, body: _SplashBody());
   }
 }
 
 // ─── Stateful body for all animations ────────────────────────────────────────
-class _SplashBody extends StatefulWidget {
+class _SplashBody extends ConsumerStatefulWidget {
   @override
-  State<_SplashBody> createState() => _SplashBodyState();
+  ConsumerState<_SplashBody> createState() => _SplashBodyState();
 }
 
-class _SplashBodyState extends State<_SplashBody>
+class _SplashBodyState extends ConsumerState<_SplashBody>
     with TickerProviderStateMixin {
   late final AnimationController _ringCtrl;
   late final AnimationController _loadCtrl;
@@ -38,6 +38,11 @@ class _SplashBodyState extends State<_SplashBody>
   @override
   void initState() {
     super.initState();
+
+    // trigger navigation after splash via the Riverpod controller
+    try {
+      ref.read(splashControllerProvider).start();
+    } catch (_) {}
 
     _ringCtrl = AnimationController(
       vsync: this,

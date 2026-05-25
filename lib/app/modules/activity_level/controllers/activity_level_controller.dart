@@ -1,8 +1,11 @@
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
+import 'package:flutter/material.dart';
 import '../../../services/user_profile_service.dart';
 
-class ActivityLevelController extends GetxController {
-  var selectedLevel = Rx<String?>(null);
+class ActivityLevelController extends ChangeNotifier {
+  final UserProfileService _profile;
+  String? selectedLevel;
 
   final levels = [
     {
@@ -27,26 +30,29 @@ class ActivityLevelController extends GetxController {
     },
   ];
 
+  ActivityLevelController(this._profile);
+
   void selectLevel(String level) {
-    selectedLevel.value = level;
+    selectedLevel = level;
+    notifyListeners();
   }
 
   void nextStep() {
-    if (selectedLevel.value != null) {
+    if (selectedLevel != null) {
       final label =
           levels.firstWhere(
-                (l) => l['id'] == selectedLevel.value,
-                orElse: () => {'label': selectedLevel.value!},
+                (l) => l['id'] == selectedLevel,
+                orElse: () => {'label': selectedLevel!},
               )['label']
               as String;
-      Get.find<UserProfileService>().activityLevel.value = label;
-      Get.toNamed('/fitness-level');
+      _profile.activityLevel.value = label;
+      navigateToNamed('/fitness-level');
     } else {
-      Get.snackbar('Error', 'Please select your activity level');
+      showAppSnackBar('Error', 'Please select your activity level');
     }
   }
 
   void goBack() {
-    Get.back();
+    navigateBack();
   }
 }

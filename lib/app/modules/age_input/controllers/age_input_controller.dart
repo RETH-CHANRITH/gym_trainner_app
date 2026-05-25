@@ -1,32 +1,37 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
 import '../../../services/user_profile_service.dart';
 
-class AgeInputController extends GetxController {
-  var age = Rx<int?>(null);
+class AgeInputController extends ChangeNotifier {
+  final UserProfileService _profile;
+  int? age;
   final ageController = TextEditingController();
 
+  AgeInputController(this._profile);
+
   void setAge(int value) {
-    age.value = value;
+    age = value;
     ageController.text = value.toString();
+    notifyListeners();
   }
 
   void nextStep() {
-    if (age.value != null && age.value! > 0 && age.value! < 150) {
-      Get.find<UserProfileService>().age.value = age.value!;
-      Get.toNamed('/weight-input');
+    if (age != null && age! > 0 && age! < 150) {
+      _profile.age.value = age!;
+      navigateToNamed('/weight-input');
     } else {
-      Get.snackbar('Error', 'Please enter a valid age');
+      showAppSnackBar('Error', 'Please enter a valid age');
     }
   }
 
   void goBack() {
-    Get.back();
+    navigateBack();
   }
 
   @override
-  void onClose() {
+  void dispose() {
     ageController.dispose();
-    super.onClose();
+    super.dispose();
   }
 }

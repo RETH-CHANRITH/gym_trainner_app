@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+// Using Navigator for simple back navigation in views
 import '../../../../config/glass_ui.dart';
-import '../controllers/goals_details_controller.dart';
+import '../../../providers/app_providers.dart';
 
 // ─── Design Tokens ──────────────────────────────────────────────────────────
 const Color ink = Color(0xFF0A0A0F);
@@ -16,11 +17,12 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class GoalsDetailsView extends GetView<GoalsDetailsController> {
+class GoalsDetailsView extends ConsumerWidget {
   const GoalsDetailsView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(goalsDetailsControllerProvider);
     return Scaffold(
       backgroundColor: ink,
       appBar: AppBar(
@@ -28,7 +30,7 @@ class GoalsDetailsView extends GetView<GoalsDetailsController> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(CupertinoIcons.back, color: Colors.white),
-          onPressed: () => Get.back(),
+          onPressed: () => Navigator.maybePop(context),
         ),
         centerTitle: true,
         title: const Text(
@@ -44,43 +46,41 @@ class GoalsDetailsView extends GetView<GoalsDetailsController> {
             child: Column(
               children: [
                 // ─── Goals Count ──────────────────────────────────────────
-                Obx(
-                  () => Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    decoration: BoxDecoration(
-                      color: card,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: stroke),
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(
-                              CupertinoIcons.rosette,
-                              color: neon,
-                              size: 32,
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  decoration: BoxDecoration(
+                    color: card,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: stroke),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            CupertinoIcons.rosette,
+                            color: neon,
+                            size: 32,
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            '${controller.goalsCount}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 48,
+                              fontWeight: FontWeight.bold,
                             ),
-                            const SizedBox(width: 12),
-                            Text(
-                              '${controller.goalsCount.value}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 48,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Active Goals',
-                          style: const TextStyle(color: neon, fontSize: 18),
-                        ),
-                      ],
-                    ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Active Goals',
+                        style: const TextStyle(color: neon, fontSize: 18),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 32),
@@ -96,78 +96,75 @@ class GoalsDetailsView extends GetView<GoalsDetailsController> {
                 ),
                 const SizedBox(height: 16),
                 Expanded(
-                  child: Obx(
-                    () => ListView.builder(
-                      itemCount: controller.goals.length,
-                      itemBuilder: (context, index) {
-                        final goal = controller.goals[index];
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: card,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: stroke),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    goal['icon'],
-                                    style: const TextStyle(fontSize: 24),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          goal['title'],
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
-                                          ),
+                  child: ListView.builder(
+                    itemCount: controller.goals.length,
+                    itemBuilder: (context, index) {
+                      final goal = controller.goals[index];
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: card,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: stroke),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  goal['icon'],
+                                  style: const TextStyle(fontSize: 24),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        goal['title'],
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
                                         ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          goal['description'],
-                                          style: TextStyle(
-                                            color: muted,
-                                            fontSize: 12,
-                                          ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        goal['description'],
+                                        style: TextStyle(
+                                          color: muted,
+                                          fontSize: 12,
                                         ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              // Progress Bar
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: LinearProgressIndicator(
-                                  value: goal['progress'] / 100,
-                                  minHeight: 8,
-                                  backgroundColor: raised,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    goal['progress'] >= 75 ? neon : sky,
+                                      ),
+                                    ],
                                   ),
                                 ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            // Progress Bar
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: LinearProgressIndicator(
+                                value: goal['progress'] / 100,
+                                minHeight: 8,
+                                backgroundColor: raised,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  goal['progress'] >= 75 ? neon : sky,
+                                ),
                               ),
-                              const SizedBox(height: 8),
-                              Text(
-                                '${goal['progress'].toInt()}% Complete',
-                                style: TextStyle(color: muted, fontSize: 12),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              '${goal['progress'].toInt()}% Complete',
+                              style: TextStyle(color: muted, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],

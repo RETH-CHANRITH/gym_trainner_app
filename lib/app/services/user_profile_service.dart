@@ -1,28 +1,48 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart' as fa;
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'dart:developer' as developer;
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class UserProfileService extends GetxService {
+class UserProfileService extends ChangeNotifier {
   final _auth = fa.FirebaseAuth.instance;
   final _picker = ImagePicker();
   final _supabase = Supabase.instance.client;
   StreamSubscription<fa.User?>? _authSub;
 
-  final name = 'User'.obs;
-  final email = ''.obs;
-  final photoUrl = ''.obs;
-  final isUploadingPhoto = false.obs;
+  final name = ValueNotifier<String>('User');
+  final email = ValueNotifier<String>('');
+  final photoUrl = ValueNotifier<String>('');
+  final isUploadingPhoto = ValueNotifier<bool>(false);
 
-  final gender = 'Male'.obs;
-  final age = 25.obs;
-  final weight = 70.obs;
-  final height = 170.obs;
-  final fitnessGoal = 'Muscle Gain'.obs;
-  final activityLevel = 'Moderately Active'.obs;
-  final fitnessLevel = 'Intermediate'.obs;
+  final gender = ValueNotifier<String>('Male');
+  final age = ValueNotifier<int>(25);
+  final weight = ValueNotifier<int>(70);
+  final height = ValueNotifier<int>(170);
+  final fitnessGoal = ValueNotifier<String>('Muscle Gain');
+  final activityLevel = ValueNotifier<String>('Moderately Active');
+  final fitnessLevel = ValueNotifier<String>('Intermediate');
+
+  UserProfileService() {
+    for (final listenable in <Listenable>[
+      name,
+      email,
+      photoUrl,
+      isUploadingPhoto,
+      gender,
+      age,
+      weight,
+      height,
+      fitnessGoal,
+      activityLevel,
+      fitnessLevel,
+    ]) {
+      listenable.addListener(notifyListeners);
+    }
+  }
 
   Future<UserProfileService> init() async {
     _applyAuthUser(_auth.currentUser);
@@ -83,7 +103,7 @@ class UserProfileService extends GetxService {
   Future<bool> pickAndUploadProfilePhoto() async {
     final current = _auth.currentUser;
     if (current == null) {
-      Get.snackbar('Login required', 'Please login first to update photo.');
+      _showMessage(null, 'Login required', 'Please login first to update photo.');
       return false;
     }
 
@@ -120,13 +140,24 @@ class UserProfileService extends GetxService {
       final publicUrl = _supabase.storage.from('images').getPublicUrl(path);
       await current.updatePhotoURL(publicUrl);
       photoUrl.value = publicUrl;
-      Get.snackbar('Updated', 'Profile image updated successfully.');
+      _showMessage(null, 'Updated', 'Profile image updated successfully.');
       return true;
     } catch (_) {
-      Get.snackbar('Upload failed', 'Could not upload profile image.');
+      _showMessage(null, 'Upload failed', 'Could not upload profile image.');
       return false;
     } finally {
       isUploadingPhoto.value = false;
+    }
+  }
+
+  void _showMessage(BuildContext? context, String title, String message) {
+    final text = '$title: $message';
+    if (context != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
+      );
+    } else {
+      developer.log(text, name: 'UserProfileService');
     }
   }
 
@@ -146,8 +177,26 @@ class UserProfileService extends GetxService {
   }
 
   @override
-  void onClose() {
+  void dispose() {
     _authSub?.cancel();
-    super.onClose();
+    for (final listenable in <Listenable>[
+      name,
+      email,
+      photoUrl,
+      isUploadingPhoto,
+      gender,
+      age,
+      weight,
+      height,
+      fitnessGoal,
+      activityLevel,
+      fitnessLevel,
+    ]) {
+      listenable.removeListener(notifyListeners);
+      if (listenable is ValueNotifier) {
+        listenable.dispose();
+      }
+    }
+    super.dispose();
   }
 }

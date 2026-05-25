@@ -1,12 +1,12 @@
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
 
 /// Singleton service that holds the user's bookings as reactive lists.
 /// Both [HomeController] and [MyBookingsController] read from here so
 /// any mutation (cancel, add) is instantly reflected on every screen.
-class BookingsService extends GetxService {
+class BookingsService extends ChangeNotifier {
   // ─── Upcoming bookings ────────────────────────────────────────────────────
-  final upcomingBookings =
-      <Map<String, dynamic>>[
+    final List<Map<String, dynamic>> upcomingBookings =
+      [
         {
           'trainer': 'Alex Carter',
           'specialty': 'Strength & HIIT',
@@ -40,11 +40,11 @@ class BookingsService extends GetxService {
           'price': 40,
           'paid': false,
         },
-      ].obs;
+      ];
 
   // ─── Past bookings ────────────────────────────────────────────────────────
-  final pastBookings =
-      <Map<String, dynamic>>[
+    final List<Map<String, dynamic>> pastBookings =
+      [
         {
           'trainer': 'Sam Rivera',
           'specialty': 'Cardio & Boxing',
@@ -63,7 +63,7 @@ class BookingsService extends GetxService {
           'status': 'cancelled',
           'portrait': 13,
         },
-      ].obs;
+      ];
 
   // ─── Actions ──────────────────────────────────────────────────────────────
 
@@ -75,6 +75,7 @@ class BookingsService extends GetxService {
       ..['status'] = 'cancelled';
     upcomingBookings.removeAt(index);
     pastBookings.insert(0, cancelled);
+    notifyListeners();
   }
 
   /// Marks an upcoming booking as paid by index.
@@ -83,12 +84,14 @@ class BookingsService extends GetxService {
     final updated = Map<String, dynamic>.from(upcomingBookings[index])
       ..['paid'] = true;
     upcomingBookings[index] = updated;
+    notifyListeners();
   }
 
   /// Adds a new upcoming booking (e.g. after booking flow completes).
   /// New entries are inserted at top so users instantly see latest booking.
   void addBooking(Map<String, dynamic> booking) {
     upcomingBookings.insert(0, booking);
+    notifyListeners();
   }
 
   /// Returns true when another upcoming booking already exists for the

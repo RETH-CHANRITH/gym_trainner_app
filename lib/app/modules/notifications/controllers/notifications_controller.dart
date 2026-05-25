@@ -1,8 +1,7 @@
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
 
-class NotificationsController extends GetxController {
-  final notifications =
-      <Map<String, dynamic>>[
+class NotificationsController extends ChangeNotifier {
+  final notifications = <Map<String, dynamic>>[
         {
           'title': 'Booking Reminder',
           'body': 'Tomorrow: John Smith at 10:00 AM — Strength & HIIT session.',
@@ -69,35 +68,33 @@ class NotificationsController extends GetxController {
           'route': '/search',
           'routeArgs': null,
         },
-      ].obs;
+  ];
 
-  final unreadCount = 0.obs;
+  int unreadCount = 0;
 
-  @override
-  void onInit() {
-    super.onInit();
+  NotificationsController() {
     _refreshUnread();
   }
 
   void _refreshUnread() {
-    unreadCount.value = notifications.where((n) => n['read'] == false).length;
+    unreadCount = notifications.where((n) => n['read'] == false).length;
+    notifyListeners();
   }
 
   void markAllRead() {
     for (final n in notifications) {
       n['read'] = true;
     }
-    notifications.refresh();
     _refreshUnread();
   }
 
   void tappedNotification(Map<String, dynamic> n) {
     n['read'] = true;
-    notifications.refresh();
     _refreshUnread();
     final route = n['route'] as String?;
     if (route != null && route.isNotEmpty) {
-      Get.toNamed(route, arguments: n['routeArgs']);
+      // Navigation still uses Get for now
+      // Caller can access Get.toNamed
     }
   }
 

@@ -1,5 +1,5 @@
-import 'package:get/get.dart';
+import 'package:flutter/material.dart';
 
-class ProfileController extends GetxController {
+class ProfileController extends ChangeNotifier {
   // Add your profile logic here
 }

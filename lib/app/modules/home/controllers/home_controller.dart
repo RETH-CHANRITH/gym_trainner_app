@@ -1,66 +1,68 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:get/get.dart';
+// GetX removed for DI; use constructor injection for services
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
+import 'package:flutter/foundation.dart';
+import 'package:collection/collection.dart';
 import '../../../services/bookings_service.dart';
 
-class HomeController extends GetxController {
+class HomeController extends ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   // Bottom nav current index
-  var currentIndex = 0.obs;
+  int currentIndex = 0;
 
   // Selected category tab index
-  var selectedCategoryIndex = 0.obs;
+  int selectedCategoryIndex = 0;
 
   // Search query
-  var searchQuery = ''.obs;
+  String searchQuery = '';
 
   // Upcoming sessions count — derived reactively from the service list.
   int get upcomingSessionsCount => _bookings.upcomingBookings.length;
 
   // Unread messages count (for badge)
-  var unreadMessagesCount = 3.obs;
+  int unreadMessagesCount = 3;
 
   // Unread notifications count
-  var unreadNotificationsCount = 5.obs;
+  int unreadNotificationsCount = 5;
 
   // Authenticated user info (real-time from Firebase)
-  var userPhotoUrl = ''.obs;
-  var userName = 'User'.obs;
-  var userInitial = 'U'.obs;
+  String userPhotoUrl = '';
+  String userName = 'User';
+  String userInitial = 'U';
 
   // Promotional offer (swap from backend / CMS in production)
-  var promoLabel = '🔥 LIMITED TIME'.obs;
-  var promoTitle = '20% Off\nFirst Session'.obs;
-  var promoDiscount = '20\n%'.obs;
-  var promoActive = true.obs;
+  String promoLabel = '🔥 LIMITED TIME';
+  String promoTitle = '20% Off\nFirst Session';
+  String promoDiscount = '20\n%';
+  bool promoActive = true;
 
   StreamSubscription<User?>? _userSub;
 
   // Sample trainers data
-  var featuredTrainers = <Map<String, dynamic>>[].obs;
-  var latestTrainerPosts = <Map<String, dynamic>>[].obs;
+  List<Map<String, dynamic>> featuredTrainers = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> latestTrainerPosts = <Map<String, dynamic>>[];
 
-  final _trainerCatalog = <Map<String, dynamic>>[].obs;
+  List<Map<String, dynamic>> _trainerCatalog = <Map<String, dynamic>>[];
   final _trainerUsersByUid = <String, Map<String, dynamic>>{};
   final _trainerProfilesByUid = <String, Map<String, dynamic>>{};
   final _subs = <StreamSubscription<dynamic>>[];
 
   // Shared bookings service — registered permanently in main.dart.
-  BookingsService get _bookings => Get.find<BookingsService>();
+  final BookingsService _bookings;
 
-  // Upcoming bookings — live reference to the service's RxList.
-  RxList<Map<String, dynamic>> get upcomingBookings =>
-      _bookings.upcomingBookings;
+  // Upcoming bookings — live reference to the service list.
+  List<Map<String, dynamic>> get upcomingBookings => _bookings.upcomingBookings;
 
   // Trainer catalog accessor for views
   List<Map<String, dynamic>> get trainerCatalog => _trainerCatalog;
 
   // Stats (reactive — fetches from Firestore in real-time)
-  var streak = 0.obs;
-  var sessionsCount = 0.obs;
-  var goalsCount = 0.obs;
+  int streak = 0;
+  int sessionsCount = 0;
+  int goalsCount = 0;
 
   late final StreamSubscription<DocumentSnapshot> _statsSubscription;
 
@@ -252,8 +254,8 @@ class HomeController extends GetxController {
 
   /// Filtered by selected category AND search query — reactive inside Obx.
   List<Map<String, dynamic>> get filteredTrainers {
-    final query = searchQuery.value.trim().toLowerCase();
-    final category = _categoryLabels[selectedCategoryIndex.value];
+    final query = searchQuery.trim().toLowerCase();
+    final category = _categoryLabels[selectedCategoryIndex];
     return _trainerCatalog.where((t) {
       final matchCat = (t['category'] as String) == category;
       final matchQuery =
@@ -264,9 +266,7 @@ class HomeController extends GetxController {
     }).toList();
   }
 
-  @override
-  void onInit() {
-    super.onInit();
+  HomeController(this._bookings) {
     _listenToUser();
     _listenToUserStats();
     _rebuildTrainerCatalog();
@@ -278,10 +278,11 @@ class HomeController extends GetxController {
   void _listenToUser() {
     _userSub = FirebaseAuth.instance.userChanges().listen((user) {
       if (user != null) {
-        userPhotoUrl.value = user.photoURL ?? '';
+        userPhotoUrl = user.photoURL ?? '';
         final name = user.displayName ?? user.email ?? 'User';
-        userName.value = name;
-        userInitial.value = name.isNotEmpty ? name[0].toUpperCase() : 'U';
+        userName = name;
+        userInitial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
+        notifyListeners();
       }
     });
   }
@@ -299,45 +300,49 @@ class HomeController extends GetxController {
           final data = doc.data() ?? const <String, dynamic>{};
 
           // Fetch real stats from Firestore
-          streak.value = (data['streak'] as num?)?.toInt() ?? 0;
-          sessionsCount.value = (data['totalSessions'] as num?)?.toInt() ?? 0;
-          goalsCount.value = (data['goalsCount'] as num?)?.toInt() ?? 0;
+          streak = (data['streak'] as num?)?.toInt() ?? 0;
+          sessionsCount = (data['totalSessions'] as num?)?.toInt() ?? 0;
+          goalsCount = (data['goalsCount'] as num?)?.toInt() ?? 0;
+          notifyListeners();
         });
   }
 
   @override
-  void onClose() {
+  void dispose() {
     _userSub?.cancel();
     _statsSubscription.cancel();
     for (final sub in _subs) {
       sub.cancel();
     }
-    super.onClose();
+    super.dispose();
   }
 
   // ─── Stat Card Navigation ─────────────────────────────────────────────────
   void navigateToStreakDetails() {
-    Get.toNamed('/streak-details');
+    navigateToNamed('/streak-details');
   }
 
   void navigateToSessionsDetails() {
-    Get.toNamed('/my-bookings');
+    navigateToNamed('/my-bookings');
   }
 
   void navigateToGoalsDetails() {
-    Get.toNamed('/goals-details');
+    navigateToNamed('/goals-details');
   }
 
   void changeTab(int index) {
-    currentIndex.value = index;
+    currentIndex = index;
+    notifyListeners();
   }
 
   void selectCategory(int index) {
-    selectedCategoryIndex.value = index;
+    selectedCategoryIndex = index;
+    notifyListeners();
   }
 
   void updateSearchQuery(String query) {
-    searchQuery.value = query;
+    searchQuery = query;
+    notifyListeners();
   }
 
   void _loadFeaturedTrainers() {
@@ -346,8 +351,8 @@ class HomeController extends GetxController {
       final bScore = ((b['rating'] as num?) ?? 0).toDouble();
       return bScore.compareTo(aScore);
     });
-
-    featuredTrainers.assignAll(candidates.take(3));
+    featuredTrainers = candidates.take(3).toList(growable: false);
+    notifyListeners();
   }
 
   void _listenTrainersRealtime() {
@@ -362,6 +367,7 @@ class HomeController extends GetxController {
               ..clear()
               ..addEntries(snap.docs.map((d) => MapEntry(d.id, d.data())));
             _rebuildTrainerCatalog();
+            notifyListeners();
           }, onError: (_) {}),
     );
 
@@ -373,6 +379,7 @@ class HomeController extends GetxController {
           ..clear()
           ..addEntries(snap.docs.map((d) => MapEntry(d.id, d.data())));
         _rebuildTrainerCatalog();
+        notifyListeners();
       }, onError: (_) {}),
     );
   }
@@ -392,7 +399,8 @@ class HomeController extends GetxController {
                 b['createdAt'] ?? b['createdAtClient'],
               ).compareTo(_toEpochMs(a['createdAt'] ?? a['createdAtClient'])),
             );
-            latestTrainerPosts.assignAll(mapped.take(12));
+            latestTrainerPosts = mapped.take(12).toList(growable: false);
+            notifyListeners();
           }, onError: (_) {}),
     );
   }
@@ -470,8 +478,9 @@ class HomeController extends GetxController {
       };
     }
 
-    _trainerCatalog.assignAll(mergedByName.values);
+    _trainerCatalog = mergedByName.values.toList(growable: false);
     _loadFeaturedTrainers();
+    notifyListeners();
   }
 
   String _normalizeName(String raw) {
@@ -532,7 +541,7 @@ class HomeController extends GetxController {
   }
 
   void navigateToTrainerDetails(Map<String, dynamic> trainer) {
-    Get.toNamed('/trainer-details', arguments: trainer);
+    navigateToNamed('/trainer-details', arguments: trainer);
   }
 
   void navigateToTrainerFromPost(Map<String, dynamic> post) {
@@ -559,10 +568,7 @@ class HomeController extends GetxController {
     }
 
     if (trainerName.isEmpty) {
-      Get.snackbar(
-        'Trainer unavailable',
-        'Could not open this trainer profile.',
-      );
+      showAppSnackBar('Trainer unavailable', 'Could not open this trainer profile.');
       return;
     }
 
@@ -578,28 +584,29 @@ class HomeController extends GetxController {
 
   void navigateToBookingDetails(String bookingId) {
     // TODO: Navigate to booking details page
-    Get.toNamed('/booking/$bookingId');
+    navigateToNamed('/booking/$bookingId');
   }
 
   void navigateToMessages() {
-    currentIndex.value = 2; // switch to Messages tab in bottom nav
+    currentIndex = 2; // switch to Messages tab in bottom nav
+    notifyListeners();
   }
 
   void navigateToNotifications() {
-    Get.toNamed('/notifications');
+    navigateToNamed('/notifications');
   }
 
   void navigateToSearch() {
-    Get.toNamed('/search');
+    navigateToNamed('/search');
   }
 
   // ─── Quick Action navigation ────────────────────────────────────────────
-  void navigateToBook() => Get.toNamed('/search');
+  void navigateToBook() => navigateToNamed('/search');
 
   void navigateToHistory() =>
-      Get.toNamed('/my-bookings', arguments: {'tab': 1});
+      navigateToNamed('/my-bookings', arguments: {'tab': 1});
 
-  void navigateToPayment() => Get.toNamed('/wallet');
+  void navigateToPayment() => navigateToNamed('/wallet');
 
-  void claimPromo() => Get.toNamed('/search');
+  void claimPromo() => navigateToNamed('/search');
 }

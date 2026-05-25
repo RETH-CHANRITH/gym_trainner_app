@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+// GetX removed: navigation handled via Navigator and DI via Riverpod
 import 'package:gym_trainer/app/modules/home/controllers/home_controller.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../app/providers/app_providers.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   // App Colors
@@ -14,11 +16,9 @@ class HomeScreen extends StatelessWidget {
   static const Color accentYellow = Color(0xFFE2F163);
   static const Color lightPurple = Color(0xFFB3A0FF);
 
-  // Get controller instance
-  HomeController get controller => Get.find<HomeController>();
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(homeControllerProvider);
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       child: Padding(
@@ -27,18 +27,18 @@ class HomeScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 16),
-            _buildHeader(),
+            _buildHeader(controller),
             const SizedBox(height: 24),
             _buildGreeting(),
             const SizedBox(height: 20),
-            _buildSearchBar(),
+            _buildSearchBar(controller),
             const SizedBox(height: 24),
-            _buildCategoryTabs(),
+            _buildCategoryTabs(controller),
             const SizedBox(height: 28),
-            _buildUpcomingSessionsSection(),
+            _buildUpcomingSessionsSection(controller),
             _buildSectionHeader('Top Trainers', () {}),
             const SizedBox(height: 16),
-            _buildTrainersGrid(),
+            _buildTrainersGrid(controller),
             const SizedBox(height: 28),
             _buildQuickActions(),
             const SizedBox(height: 28),
@@ -50,7 +50,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(HomeController controller) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -77,16 +77,16 @@ class HomeScreen extends StatelessWidget {
         ),
         Row(
           children: [
-            _buildMessageIcon(),
+            _buildMessageIcon(controller),
             const SizedBox(width: 12),
-            _buildNotificationIcon(),
+            _buildNotificationIcon(controller),
           ],
         ),
       ],
     );
   }
 
-  Widget _buildMessageIcon() {
+  Widget _buildMessageIcon(HomeController controller) {
     return GestureDetector(
       onTap: () => controller.navigateToMessages(),
       child: Container(
@@ -105,10 +105,8 @@ class HomeScreen extends StatelessWidget {
               color: Colors.white,
               size: 22,
             ),
-            Obx(() {
-              final badge = controller.unreadMessagesCount.value;
-              if (badge <= 0) return const SizedBox.shrink();
-              return Positioned(
+            if (controller.unreadMessagesCount > 0)
+              Positioned(
                 top: 6,
                 right: 6,
                 child: Container(
@@ -120,7 +118,9 @@ class HomeScreen extends StatelessWidget {
                   ),
                   child: Center(
                     child: Text(
-                      badge > 9 ? '9+' : '$badge',
+                      controller.unreadMessagesCount > 9
+                          ? '9+'
+                          : '${controller.unreadMessagesCount}',
                       style: const TextStyle(
                         color: darkBg,
                         fontSize: 9,
@@ -129,15 +129,14 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-              );
-            }),
+              ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildNotificationIcon() {
+  Widget _buildNotificationIcon(HomeController controller) {
     return GestureDetector(
       onTap: () => controller.navigateToNotifications(),
       child: Container(
@@ -156,10 +155,8 @@ class HomeScreen extends StatelessWidget {
               color: Colors.white,
               size: 22,
             ),
-            Obx(() {
-              final badge = controller.unreadNotificationsCount.value;
-              if (badge <= 0) return const SizedBox.shrink();
-              return Positioned(
+            if (controller.unreadNotificationsCount > 0)
+              Positioned(
                 top: 6,
                 right: 6,
                 child: Container(
@@ -171,7 +168,9 @@ class HomeScreen extends StatelessWidget {
                   ),
                   child: Center(
                     child: Text(
-                      badge > 9 ? '9+' : '$badge',
+                      controller.unreadNotificationsCount > 9
+                          ? '9+'
+                          : '${controller.unreadNotificationsCount}',
                       style: const TextStyle(
                         color: darkBg,
                         fontSize: 9,
@@ -180,8 +179,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-              );
-            }),
+              ),
           ],
         ),
       ),
@@ -214,7 +212,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildSearchBar() {
+  Widget _buildSearchBar(HomeController controller) {
     return GestureDetector(
       onTap: () => controller.navigateToSearch(),
       child: Container(
@@ -251,7 +249,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildCategoryTabs() {
+  Widget _buildCategoryTabs(HomeController controller) {
     final categories = [
       {'icon': CupertinoIcons.sportscourt, 'label': 'Strength'},
       {'icon': CupertinoIcons.person_2, 'label': 'Yoga'},
@@ -269,6 +267,7 @@ class HomeScreen extends StatelessWidget {
           return _buildCategoryItem(
             categories[index]['icon'] as IconData,
             categories[index]['label'] as String,
+            controller,
             index,
           );
         },
@@ -276,12 +275,14 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildCategoryItem(IconData icon, String label, int index) {
-    return Obx(() {
-      final isSelected = controller.selectedCategoryIndex.value == index;
-      return GestureDetector(
-        onTap: () => controller.selectCategory(index),
-        child: AnimatedContainer(
+  Widget _buildCategoryItem(IconData icon, String label, HomeController controller, int index) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, __) {
+        final isSelected = controller.selectedCategoryIndex == index;
+        return GestureDetector(
+          onTap: () => controller.selectCategory(index),
+          child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           width: 80,
           decoration: BoxDecoration(
@@ -313,11 +314,13 @@ class HomeScreen extends StatelessWidget {
     });
   }
 
-  Widget _buildUpcomingSessionsSection() {
-    return Obx(() {
-      if (controller.upcomingBookings.isEmpty) return const SizedBox.shrink();
+  Widget _buildUpcomingSessionsSection(HomeController controller) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, __) {
+        if (controller.upcomingBookings.isEmpty) return const SizedBox.shrink();
 
-      return Column(
+        return Column(
         children: [
           _buildSectionHeader('Upcoming Sessions', () {}),
           const SizedBox(height: 14),
@@ -326,7 +329,7 @@ class HomeScreen extends StatelessWidget {
               .map(
                 (booking) => Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: _buildSessionCard(booking),
+                  child: _buildSessionCard(controller, booking),
                 ),
               ),
           const SizedBox(height: 16),
@@ -335,7 +338,7 @@ class HomeScreen extends StatelessWidget {
     });
   }
 
-  Widget _buildSessionCard(Map<String, dynamic> booking) {
+  Widget _buildSessionCard(HomeController controller, Map<String, dynamic> booking) {
     final isConfirmed = booking['status'] == 'confirmed';
 
     return GestureDetector(
@@ -458,23 +461,22 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildTrainersGrid() {
+  Widget _buildTrainersGrid(HomeController controller) {
     return SizedBox(
       height: 220,
-      child: Obx(
-        () => ListView.separated(
+      child: AnimatedBuilder(
+        animation: controller,
+        builder: (_, __) => ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: controller.featuredTrainers.length,
           separatorBuilder: (_, __) => const SizedBox(width: 14),
-          itemBuilder:
-              (_, index) =>
-                  _buildTrainerCard(controller.featuredTrainers[index]),
+          itemBuilder: (_, index) => _buildTrainerCard(controller, controller.featuredTrainers[index]),
         ),
       ),
     );
   }
 
-  Widget _buildTrainerCard(Map<String, dynamic> trainer) {
+  Widget _buildTrainerCard(HomeController controller, Map<String, dynamic> trainer) {
     final isAvailable = trainer['isAvailable'] == true;
 
     return GestureDetector(

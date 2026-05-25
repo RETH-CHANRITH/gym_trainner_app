@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+// GetX removed: using Navigator for routing
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../providers/app_providers.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../config/glass_ui.dart';
-import '../../../services/favourites_service.dart';
 
 // ─── Design Tokens ──────────────────────────────────────────────────────────
 const Color _ink = Color(0xFF0A0A0F);
@@ -255,7 +256,7 @@ class _AllSessionsViewState extends State<AllSessionsView>
         elevation: 0,
         leading: IconButton(
           icon: const Icon(CupertinoIcons.back, color: Colors.white),
-          onPressed: () => Get.back(),
+          onPressed: () => Navigator.maybePop(context),
         ),
         centerTitle: true,
         title: const Text(
@@ -461,7 +462,7 @@ class _AllSessionsViewState extends State<AllSessionsView>
         if (s['type'] == 'Video') {
           _showVideoDetail(s);
         } else {
-          Get.toNamed(
+          Navigator.of(context).pushNamed(
             '/trainer-details',
             arguments: {
               'name': s['trainer'],
@@ -603,18 +604,17 @@ class _AllSessionsViewState extends State<AllSessionsView>
                 SizedBox(
                   height: 40,
                   child: ElevatedButton(
-                    onPressed:
-                        isOpen
-                            ? () => Get.toNamed(
-                              '/book-session',
-                              arguments: {
-                                'name': s['trainer'],
-                                'specialty': s['specialty'],
-                                'portrait': s['portrait'],
-                                'price': s['price'],
-                              },
-                            )
-                            : null,
+                    onPressed: isOpen
+                        ? () => Navigator.of(context).pushNamed(
+                            '/book-session',
+                            arguments: {
+                              'name': s['trainer'],
+                              'specialty': s['specialty'],
+                              'portrait': s['portrait'],
+                              'price': s['price'],
+                            },
+                          )
+                        : null,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: isOpen ? _neon : _raised,
                       disabledBackgroundColor: _raised,
@@ -1129,9 +1129,9 @@ class _VideoDetailPageState extends State<_VideoDetailPage> {
         Positioned(
           top: 12,
           right: 16,
-          child: Builder(
-            builder: (_) {
-              final favSvc = Get.find<FavouritesService>();
+          child: Consumer(
+            builder: (_, ref, __) {
+              final favSvc = ref.watch(favouritesServiceProvider);
               final trainerMap = {
                 'name': session['trainer'],
                 'specialty': session['specialty'],

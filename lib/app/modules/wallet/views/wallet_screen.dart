@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../config/glass_ui.dart';
+import '../../../providers/app_providers.dart';
 import '../controllers/wallet_controller.dart';
+// Navigator used for view navigation instead of Get
 
 // ─── Design Tokens ──────────────────────────────────────────────────────────
 const Color ink = Color(0xFF0A0A0F);
@@ -16,11 +18,12 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class WalletScreen extends GetView<WalletController> {
+class WalletScreen extends ConsumerWidget {
   const WalletScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(walletControllerProvider);
     return Scaffold(
       backgroundColor: ink,
       body: Stack(
@@ -28,20 +31,18 @@ class WalletScreen extends GetView<WalletController> {
           Positioned.fill(child: trainerBackground()),
           SafeArea(
             bottom: false,
-            child: Obx(
-              () => ListView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(0, 0, 0, 100),
-                children: [
-                  _buildHeader(),
-                  const SizedBox(height: 24),
-                  _buildBalanceCard(),
-                  const SizedBox(height: 24),
-                  _buildQuickActions(context),
-                  const SizedBox(height: 28),
-                  _buildTransactionList(),
-                ],
-              ),
+            child: ListView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(0, 0, 0, 100),
+              children: [
+                  _buildHeader(context),
+                const SizedBox(height: 24),
+                _buildBalanceCard(controller),
+                const SizedBox(height: 24),
+                _buildQuickActions(context, controller),
+                const SizedBox(height: 28),
+                _buildTransactionList(context, controller),
+              ],
             ),
           ),
         ],
@@ -49,14 +50,14 @@ class WalletScreen extends GetView<WalletController> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 24, 0),
       child: Row(
         children: [
           // ← Back arrow
           GestureDetector(
-            onTap: () => Get.back(),
+            onTap: () => Navigator.maybePop(context),
             child: Container(
               width: 40,
               height: 40,
@@ -93,7 +94,7 @@ class WalletScreen extends GetView<WalletController> {
             ),
           ),
           GestureDetector(
-            onTap: () => Get.toNamed('/notifications'),
+            onTap: () => Navigator.of(context).pushNamed('/notifications'),
             child: Container(
               width: 44,
               height: 44,
@@ -114,7 +115,7 @@ class WalletScreen extends GetView<WalletController> {
     );
   }
 
-  Widget _buildBalanceCard() {
+  Widget _buildBalanceCard(WalletController controller) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Container(
@@ -157,7 +158,7 @@ class WalletScreen extends GetView<WalletController> {
             ),
             const SizedBox(height: 16),
             Text(
-              '\$${controller.balance.value.toStringAsFixed(2)}',
+              '\$${controller.balance.toStringAsFixed(2)}',
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w800,
@@ -177,7 +178,7 @@ class WalletScreen extends GetView<WalletController> {
               children: [
                 _miniStat(
                   'Spent this month',
-                  '\$${controller.spentThisMonth.value.toStringAsFixed(0)}',
+                  '\$${controller.spentThisMonth.toStringAsFixed(0)}',
                 ),
                 Container(
                   width: 1,
@@ -187,7 +188,7 @@ class WalletScreen extends GetView<WalletController> {
                 ),
                 _miniStat(
                   'Total sessions',
-                  '${controller.totalSessions.value}',
+                  '${controller.totalSessions}',
                 ),
                 Container(
                   width: 1,
@@ -195,7 +196,7 @@ class WalletScreen extends GetView<WalletController> {
                   color: stroke,
                   margin: const EdgeInsets.symmetric(horizontal: 16),
                 ),
-                _miniStat('Top-ups', '${controller.topUps.value}'),
+                _miniStat('Top-ups', '${controller.topUps}'),
               ],
             ),
           ],
@@ -221,31 +222,31 @@ class WalletScreen extends GetView<WalletController> {
     );
   }
 
-  Widget _buildQuickActions(BuildContext context) {
+  Widget _buildQuickActions(BuildContext context, WalletController controller) {
     final actions = [
       {
         'label': 'Deposit',
         'icon': CupertinoIcons.plus,
         'color': neon,
-        'onTap': () => _showAddFundsSheet(),
+        'onTap': () => _showAddFundsSheet(context, controller),
       },
       {
         'label': 'Withdraw',
         'icon': CupertinoIcons.arrow_up,
         'color': sky,
-        'onTap': () => _showWithdrawSheet(),
+        'onTap': () => _showWithdrawSheet(context, controller),
       },
       {
         'label': 'Pay',
         'icon': CupertinoIcons.qrcode,
         'color': lilac,
-        'onTap': () => _showPaySheet(),
+        'onTap': () => _showPaySheet(context, controller),
       },
       {
         'label': 'History',
         'icon': CupertinoIcons.time,
         'color': coral,
-        'onTap': () => Get.toNamed('/tx-history'),
+        'onTap': () => Navigator.of(context).pushNamed('/tx-history'),
       },
     ];
     return Padding(
@@ -306,7 +307,7 @@ class WalletScreen extends GetView<WalletController> {
     );
   }
 
-  Widget _buildTransactionList() {
+  Widget _buildTransactionList(BuildContext context, WalletController controller) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
@@ -324,12 +325,8 @@ class WalletScreen extends GetView<WalletController> {
                   ),
                 ),
               ),
-              GestureDetector(
-                onTap:
-                    () => Get.toNamed(
-                      '/tx-history',
-                      arguments: {'filter': 'wallet'},
-                    ),
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).pushNamed('/tx-history', arguments: {'filter': 'wallet'}),
                 child: Text(
                   'See all',
                   style: TextStyle(color: neon, fontSize: 13),
@@ -338,13 +335,13 @@ class WalletScreen extends GetView<WalletController> {
             ],
           ),
           const SizedBox(height: 14),
-          ...controller.transactions.map((t) => _buildTxRow(t)),
+          ...controller.transactions.map((t) => _buildTxRow(t, context)),
         ],
       ),
     );
   }
 
-  Widget _buildTxRow(Map<String, dynamic> t) {
+  Widget _buildTxRow(Map<String, dynamic> t, BuildContext context) {
     final isCredit = t['type'] == 'credit';
     final amount = (t['amount'] as int).abs();
     return Container(
@@ -406,10 +403,13 @@ class WalletScreen extends GetView<WalletController> {
   }
 
   // ─── Add Funds Sheet ────────────────────────────────────────────────────
-  void _showAddFundsSheet() {
+  void _showAddFundsSheet(BuildContext context, WalletController controller) {
     final amounts = [50, 100, 200, 500];
-    Get.bottomSheet(
-      Container(
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
         decoration: const BoxDecoration(
           color: card,
@@ -456,7 +456,7 @@ class WalletScreen extends GetView<WalletController> {
                       .map(
                         (amt) => GestureDetector(
                           onTap: () {
-                            Get.back();
+                            Navigator.of(context).pop();
                             controller.addFunds(amt.toDouble());
                           },
                           child: Container(
@@ -483,15 +483,17 @@ class WalletScreen extends GetView<WalletController> {
           ],
         ),
       ),
-      isScrollControlled: true,
     );
   }
 
   // ─── Withdraw Sheet ──────────────────────────────────────────────────────
-  void _showWithdrawSheet() {
+  void _showWithdrawSheet(BuildContext context, WalletController controller) {
     final amounts = [50, 100, 150, 200];
-    Get.bottomSheet(
-      Container(
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
         decoration: const BoxDecoration(
           color: card,
@@ -521,11 +523,9 @@ class WalletScreen extends GetView<WalletController> {
               ),
             ),
             const SizedBox(height: 6),
-            Obx(
-              () => Text(
-                'Available: \$${controller.balance.value.toStringAsFixed(2)}',
-                style: TextStyle(color: muted, fontSize: 13),
-              ),
+            Text(
+              'Available: \$${controller.balance.toStringAsFixed(2)}',
+              style: TextStyle(color: muted, fontSize: 13),
             ),
             const SizedBox(height: 20),
             GridView.count(
@@ -540,7 +540,7 @@ class WalletScreen extends GetView<WalletController> {
                       .map(
                         (amt) => GestureDetector(
                           onTap: () {
-                            Get.back();
+                            Navigator.of(context).pop();
                             controller.withdraw(amt.toDouble());
                           },
                           child: Container(
@@ -567,14 +567,16 @@ class WalletScreen extends GetView<WalletController> {
           ],
         ),
       ),
-      isScrollControlled: true,
     );
   }
 
   // ─── Pay / QR Sheet ──────────────────────────────────────────────────────
-  void _showPaySheet() {
-    Get.bottomSheet(
-      Container(
+  void _showPaySheet(BuildContext context, WalletController controller) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
         decoration: const BoxDecoration(
           color: card,
@@ -584,7 +586,7 @@ class WalletScreen extends GetView<WalletController> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Center(
-              child: Container(
+                child: Container(
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
@@ -632,7 +634,6 @@ class WalletScreen extends GetView<WalletController> {
           ],
         ),
       ),
-      isScrollControlled: true,
     );
   }
 }

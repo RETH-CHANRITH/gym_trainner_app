@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../providers/app_providers.dart';
 import '../../../../config/glass_ui.dart';
-import '../controllers/settings_controller.dart';
 
 // ─── Design Tokens ──────────────────────────────────────────────────────────
 const Color ink = Color(0xFF0A0A0F);
@@ -16,10 +16,11 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class SettingsView extends GetView<SettingsController> {
+class SettingsView extends ConsumerWidget {
   const SettingsView({super.key});
 
-  Future<void> _showEditProfileSheet(BuildContext context) async {
+  Future<void> _showEditProfileSheet(BuildContext context, WidgetRef ref) async {
+    final controller = ref.read(settingsControllerProvider);
     final p = controller.profile;
     final nameCtrl = TextEditingController(text: p.name.value);
     final emailCtrl = TextEditingController(text: p.email.value);
@@ -67,7 +68,7 @@ class SettingsView extends GetView<SettingsController> {
                     ),
                     const SizedBox(height: 14),
                     Center(
-                      child: Obx(() {
+                      child: AnimatedBuilder(animation: controller, builder: (_, __) {
                         final profile = controller.profile;
                         return Column(
                           children: [
@@ -164,7 +165,7 @@ class SettingsView extends GetView<SettingsController> {
                             ),
                           ],
                         );
-                      }),
+                      },),
                     ),
                     const SizedBox(height: 14),
                     _sheetField(nameCtrl, 'Full Name', TextInputType.name),
@@ -206,23 +207,19 @@ class SettingsView extends GetView<SettingsController> {
                     const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
-                      child: Obx(
-                        () => ElevatedButton(
-                          onPressed:
-                              controller.isSavingProfile.value
-                                  ? null
-                                  : () async {
-                                    final ok = await controller
-                                        .saveAccountIdentity(
-                                          fullName: nameCtrl.text,
-                                          email: emailCtrl.text,
-                                          currentPassword:
-                                              currentPasswordCtrl.text,
-                                        );
-                                    if (ok) {
-                                      Navigator.pop(context);
-                                    }
-                                  },
+                      child: AnimatedBuilder(
+                        animation: controller,
+                        builder: (_, __) => ElevatedButton(
+                          onPressed: controller.isSavingProfile
+                              ? null
+                              : () async {
+                                  final ok = await controller.saveAccountIdentity(
+                                    fullName: nameCtrl.text,
+                                    email: emailCtrl.text,
+                                    currentPassword: currentPasswordCtrl.text,
+                                  );
+                                  if (ok) Navigator.pop(context);
+                                },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: neon,
                             foregroundColor: ink,
@@ -230,22 +227,21 @@ class SettingsView extends GetView<SettingsController> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          child:
-                              controller.isSavingProfile.value
-                                  ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: ink,
-                                    ),
-                                  )
-                                  : const Text(
-                                    'Save Changes',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                          child: controller.isSavingProfile
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: ink,
                                   ),
+                                )
+                              : const Text(
+                                  'Save Changes',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                         ),
                       ),
                     ),
@@ -287,7 +283,8 @@ class SettingsView extends GetView<SettingsController> {
     );
   }
 
-  Future<void> _showChangePasswordSheet(BuildContext context) async {
+  Future<void> _showChangePasswordSheet(BuildContext context, WidgetRef ref) async {
+    final controller = ref.read(settingsControllerProvider);
     final currentCtrl = TextEditingController();
     final newCtrl = TextEditingController();
     final confirmCtrl = TextEditingController();
@@ -403,22 +400,19 @@ class SettingsView extends GetView<SettingsController> {
                     const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
-                      child: Obx(
-                        () => ElevatedButton(
-                          onPressed:
-                              controller.isSavingPassword.value
-                                  ? null
-                                  : () async {
-                                    final ok = await controller
-                                        .updatePasswordRealtime(
-                                          currentPassword: currentCtrl.text,
-                                          newPassword: newCtrl.text,
-                                          confirmPassword: confirmCtrl.text,
-                                        );
-                                    if (ok) {
-                                      Navigator.pop(context);
-                                    }
-                                  },
+                      child: AnimatedBuilder(
+                        animation: controller,
+                        builder: (_, __) => ElevatedButton(
+                          onPressed: controller.isSavingPassword
+                              ? null
+                              : () async {
+                                  final ok = await controller.updatePasswordRealtime(
+                                    currentPassword: currentCtrl.text,
+                                    newPassword: newCtrl.text,
+                                    confirmPassword: confirmCtrl.text,
+                                  );
+                                  if (ok) Navigator.pop(context);
+                                },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: neon,
                             foregroundColor: ink,
@@ -426,22 +420,21 @@ class SettingsView extends GetView<SettingsController> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          child:
-                              controller.isSavingPassword.value
-                                  ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: ink,
-                                    ),
-                                  )
-                                  : const Text(
-                                    'Update Password',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                          child: controller.isSavingPassword
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: ink,
                                   ),
+                                )
+                              : const Text(
+                                  'Update Password',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                         ),
                       ),
                     ),
@@ -454,7 +447,8 @@ class SettingsView extends GetView<SettingsController> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(settingsControllerProvider);
     return Scaffold(
       backgroundColor: ink,
       extendBodyBehindAppBar: true,
@@ -463,7 +457,7 @@ class SettingsView extends GetView<SettingsController> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(CupertinoIcons.back, color: Colors.white),
-          onPressed: () => Get.back(),
+          onPressed: () => Navigator.maybePop(context),
         ),
         centerTitle: true,
         title: const Text(
@@ -484,7 +478,7 @@ class SettingsView extends GetView<SettingsController> {
             physics: const BouncingScrollPhysics(),
             children: [
               // ── Profile section ────────────
-              _buildUserCard(context),
+              _buildUserCard(context, ref),
               const SizedBox(height: 28),
 
               // ── Preferences ───────────────
@@ -492,35 +486,38 @@ class SettingsView extends GetView<SettingsController> {
               const SizedBox(height: 10),
               _buildCard(
                 children: [
-                  Obx(
-                    () => _buildToggle(
+                  AnimatedBuilder(
+                    animation: controller,
+                    builder: (_, __) => _buildToggle(
                       icon: CupertinoIcons.bell_fill,
                       iconColor: sky,
                       label: 'Push Notifications',
                       subtitle: 'Session reminders & updates',
-                      value: controller.notificationsEnabled.value,
+                      value: controller.notificationsEnabled,
                       onChanged: controller.toggleNotifications,
                     ),
                   ),
                   _buildDivider(),
-                  Obx(
-                    () => _buildToggle(
+                  AnimatedBuilder(
+                    animation: controller,
+                    builder: (_, __) => _buildToggle(
                       icon: CupertinoIcons.envelope_fill,
                       iconColor: lilac,
                       label: 'Email Updates',
                       subtitle: 'Weekly summaries & offers',
-                      value: controller.emailUpdatesEnabled.value,
+                      value: controller.emailUpdatesEnabled,
                       onChanged: controller.toggleEmailUpdates,
                     ),
                   ),
                   _buildDivider(),
-                  Obx(
-                    () => _buildToggle(
+                  AnimatedBuilder(
+                    animation: controller,
+                    builder: (_, __) => _buildToggle(
                       icon: CupertinoIcons.hand_thumbsup_fill,
                       iconColor: neon,
                       label: 'Biometric Login',
                       subtitle: 'Use Face ID or fingerprint',
-                      value: controller.biometricsEnabled.value,
+                      value: controller.biometricsEnabled,
                       onChanged: controller.toggleBiometrics,
                     ),
                   ),
@@ -537,14 +534,14 @@ class SettingsView extends GetView<SettingsController> {
                     icon: CupertinoIcons.pencil,
                     iconColor: sky,
                     label: 'Change Gmail',
-                    onTap: () => _showEditProfileSheet(context),
+                    onTap: () => _showEditProfileSheet(context, ref),
                   ),
                   _buildDivider(),
                   _buildArrowRow(
                     icon: CupertinoIcons.lock_fill,
                     iconColor: lilac,
                     label: 'Change Password',
-                    onTap: () => _showChangePasswordSheet(context),
+                    onTap: () => _showChangePasswordSheet(context, ref),
                   ),
                   _buildDivider(),
                   _buildArrowRow(
@@ -627,12 +624,15 @@ class SettingsView extends GetView<SettingsController> {
     );
   }
 
-  Widget _buildUserCard(BuildContext context) {
-    return Obx(() {
-      final p = controller.profile;
-      return GestureDetector(
-        onTap: () => _showEditProfileSheet(context),
-        child: LiquidTile(
+  Widget _buildUserCard(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(settingsControllerProvider);
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, __) {
+        final p = controller.profile;
+        return GestureDetector(
+          onTap: () => _showEditProfileSheet(context, ref),
+          child: LiquidTile(
           radius: 16,
           padding: const EdgeInsets.all(16),
           accent: kLilac,

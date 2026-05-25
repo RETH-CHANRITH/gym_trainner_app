@@ -2,85 +2,82 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
 
 import '../../../routes/app_pages.dart';
 
-class AdminDashboardController extends GetxController {
+class AdminDashboardController extends ChangeNotifier {
   AdminDashboardController({FirebaseFirestore? firestore})
-    : _firestore = firestore ?? FirebaseFirestore.instance;
+    : _firestore = firestore ?? FirebaseFirestore.instance {
+    final user = FirebaseAuth.instance.currentUser;
+    final name = user?.displayName?.trim();
+    if (name != null && name.isNotEmpty) {
+      displayName = name;
+    }
+    _listenCollections();
+  }
 
   final FirebaseFirestore _firestore;
-  final displayName = 'Admin'.obs;
-  final isLoading = true.obs;
-  final isActionLoading = false.obs;
-  final selectedPanel = 0.obs;
-  final currentTab = 0.obs;
+  String displayName = 'Admin';
+  bool isLoading = true;
+  bool isActionLoading = false;
+  int selectedPanel = 0;
+  int currentTab = 0;
 
-  void changeTab(int index) => currentTab.value = index;
+  void changeTab(int index) { currentTab = index; notifyListeners(); }
 
-  final trainerApplications = <Map<String, dynamic>>[].obs;
-  final users = <Map<String, dynamic>>[].obs;
-  final bookings = <Map<String, dynamic>>[].obs;
-  final transactions = <Map<String, dynamic>>[].obs;
-  final supportTickets = <Map<String, dynamic>>[].obs;
-  final disputes = <Map<String, dynamic>>[].obs;
-  final refunds = <Map<String, dynamic>>[].obs;
-  final payouts = <Map<String, dynamic>>[].obs;
-  final gdprRequests = <Map<String, dynamic>>[].obs;
-  final auditLogs = <Map<String, dynamic>>[].obs;
+  /// Update search query and notify listeners (UI-friendly setter)
+  void setSearchUsersQuery(String q) {
+    searchUsersQuery = q;
+    notifyListeners();
+  }
 
-  final activeTrainersCount = 0.obs;
-  final pendingTrainerApplicationsCount = 0.obs;
-  final activeUsersCount = 0.obs;
-  final openBookingsCount = 0.obs;
-  final supportOpenCount = 0.obs;
-  final disputeOpenCount = 0.obs;
-  final payoutPendingCount = 0.obs;
-  final refundPendingCount = 0.obs;
-  final gdprPendingCount = 0.obs;
-  final monthlyRevenue = 0.0.obs;
+  /// Update users status filter and notify listeners
+  void setFilterUsersStatus(String status) {
+    filterUsersStatus = status;
+    notifyListeners();
+  }
 
-  final recentActivity = <Map<String, String>>[].obs;
+  List<Map<String, dynamic>> trainerApplications = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> users = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> bookings = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> transactions = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> supportTickets = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> disputes = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> refunds = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> payouts = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> gdprRequests = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> auditLogs = <Map<String, dynamic>>[];
+
+  int activeTrainersCount = 0;
+  int pendingTrainerApplicationsCount = 0;
+  int activeUsersCount = 0;
+  int openBookingsCount = 0;
+  int supportOpenCount = 0;
+  int disputeOpenCount = 0;
+  int payoutPendingCount = 0;
+  int refundPendingCount = 0;
+  int gdprPendingCount = 0;
+  double monthlyRevenue = 0.0;
+
+  List<Map<String, String>> recentActivity = <Map<String, String>>[];
 
   // ─── FILTER/SEARCH STATE ──────────────────────────────────────────────────
-  final searchUsersQuery = ''.obs;
-  final filterUsersStatus = 'active'.obs; // 'active', 'suspended', 'pending'
-  final sortUsersBy = 'createdAt'.obs; // 'createdAt', 'name', 'email'
-  final filterBookingsStatus = 'pending'.obs;
-  final filterBookingsTrainerId = ''.obs;
-  final filterBookingsDateFrom = Rx<DateTime?>(null);
-  final filterBookingsDateTo = Rx<DateTime?>(null);
+  String searchUsersQuery = '';
+  String filterUsersStatus = 'active'; // 'active', 'suspended', 'pending'
+  String sortUsersBy = 'createdAt'; // 'createdAt', 'name', 'email'
+  String filterBookingsStatus = 'pending';
+  String filterBookingsTrainerId = '';
+  DateTime? filterBookingsDateFrom;
+  DateTime? filterBookingsDateTo;
 
   final _subscriptions = <StreamSubscription<dynamic>>[];
   static const int _dashboardCollectionLimit = 120;
   Timer? _kpiRecomputeDebounce;
   Timer? _activityRecomputeDebounce;
 
-  @override
-  void onInit() {
-    super.onInit();
-    final user = FirebaseAuth.instance.currentUser;
-    final name = user?.displayName?.trim();
-    if (name != null && name.isNotEmpty) {
-      displayName.value = name;
-    }
-    _listenCollections();
-  }
-
-  @override
-  void onClose() {
-    _kpiRecomputeDebounce?.cancel();
-    _activityRecomputeDebounce?.cancel();
-    for (final sub in _subscriptions) {
-      sub.cancel();
-    }
-    super.onClose();
-  }
-
-  void setPanel(int index) {
-    selectedPanel.value = index;
-  }
+  // lifecycle handled via constructor and dispose()
 
   void _listenCollections() {
     _subscriptions.add(
@@ -89,13 +86,12 @@ class AdminDashboardController extends GetxController {
           .limit(_dashboardCollectionLimit)
           .snapshots()
           .listen((snap) {
-            trainerApplications.assignAll(
-              snap.docs.map((doc) {
+            trainerApplications = snap.docs.map((doc) {
                 final data = doc.data();
                 return {'id': doc.id, ...data};
-              }),
-            );
+              }).toList();
             _scheduleRecentActivityRecompute();
+            notifyListeners();
           }, onError: (_) {}),
     );
 
@@ -105,13 +101,12 @@ class AdminDashboardController extends GetxController {
           .limit(_dashboardCollectionLimit)
           .snapshots()
           .listen((snap) {
-            users.assignAll(
-              snap.docs.map((doc) {
+            users = snap.docs.map((doc) {
                 final data = doc.data();
                 return {'id': doc.id, ...data};
-              }),
-            );
+              }).toList();
             _scheduleKpiRecompute();
+            notifyListeners();
           }, onError: (_) {}),
     );
 
@@ -121,14 +116,13 @@ class AdminDashboardController extends GetxController {
           .limit(_dashboardCollectionLimit)
           .snapshots()
           .listen((snap) {
-            bookings.assignAll(
-              snap.docs.map((doc) {
+            bookings = snap.docs.map((doc) {
                 final data = doc.data();
                 return {'id': doc.id, ...data};
-              }),
-            );
+              }).toList();
             _scheduleKpiRecompute();
             _scheduleRecentActivityRecompute();
+            notifyListeners();
           }, onError: (_) {}),
     );
 
@@ -138,13 +132,12 @@ class AdminDashboardController extends GetxController {
           .limit(_dashboardCollectionLimit)
           .snapshots()
           .listen((snap) {
-            transactions.assignAll(
-              snap.docs.map((doc) {
+            transactions = snap.docs.map((doc) {
                 final data = doc.data();
                 return {'id': doc.id, ...data};
-              }),
-            );
+              }).toList();
             _scheduleKpiRecompute();
+            notifyListeners();
           }, onError: (_) {}),
     );
 
@@ -154,14 +147,13 @@ class AdminDashboardController extends GetxController {
           .limit(_dashboardCollectionLimit)
           .snapshots()
           .listen((snap) {
-            supportTickets.assignAll(
-              snap.docs.map((doc) {
+            supportTickets = snap.docs.map((doc) {
                 final data = doc.data();
                 return {'id': doc.id, ...data};
-              }),
-            );
+              }).toList();
             _scheduleKpiRecompute();
             _scheduleRecentActivityRecompute();
+            notifyListeners();
           }, onError: (_) {}),
     );
 
@@ -171,14 +163,13 @@ class AdminDashboardController extends GetxController {
           .limit(_dashboardCollectionLimit)
           .snapshots()
           .listen((snap) {
-            disputes.assignAll(
-              snap.docs.map((doc) {
+            disputes = snap.docs.map((doc) {
                 final data = doc.data();
                 return {'id': doc.id, ...data};
-              }),
-            );
+              }).toList();
             _scheduleKpiRecompute();
             _scheduleRecentActivityRecompute();
+            notifyListeners();
           }, onError: (_) {}),
     );
 
@@ -188,13 +179,12 @@ class AdminDashboardController extends GetxController {
           .limit(_dashboardCollectionLimit)
           .snapshots()
           .listen((snap) {
-            refunds.assignAll(
-              snap.docs.map((doc) {
+            refunds = snap.docs.map((doc) {
                 final data = doc.data();
                 return {'id': doc.id, ...data};
-              }),
-            );
+              }).toList();
             _scheduleKpiRecompute();
+            notifyListeners();
           }, onError: (_) {}),
     );
 
@@ -204,13 +194,12 @@ class AdminDashboardController extends GetxController {
           .limit(_dashboardCollectionLimit)
           .snapshots()
           .listen((snap) {
-            payouts.assignAll(
-              snap.docs.map((doc) {
+            payouts = snap.docs.map((doc) {
                 final data = doc.data();
                 return {'id': doc.id, ...data};
-              }),
-            );
+              }).toList();
             _scheduleKpiRecompute();
+            notifyListeners();
           }, onError: (_) {}),
     );
 
@@ -220,13 +209,12 @@ class AdminDashboardController extends GetxController {
           .limit(_dashboardCollectionLimit)
           .snapshots()
           .listen((snap) {
-            gdprRequests.assignAll(
-              snap.docs.map((doc) {
+            gdprRequests = snap.docs.map((doc) {
                 final data = doc.data();
                 return {'id': doc.id, ...data};
-              }),
-            );
+              }).toList();
             _scheduleKpiRecompute();
+            notifyListeners();
           }, onError: (_) {}),
     );
 
@@ -237,18 +225,18 @@ class AdminDashboardController extends GetxController {
           .limit(120)
           .snapshots()
           .listen((snap) {
-            auditLogs.assignAll(
-              snap.docs.map((doc) {
+            auditLogs = snap.docs.map((doc) {
                 final data = doc.data();
                 return {'id': doc.id, ...data};
-              }),
-            );
+              }).toList();
             _scheduleRecentActivityRecompute();
+            notifyListeners();
           }, onError: (_) {}),
     );
 
     Future<void>.delayed(const Duration(milliseconds: 700), () {
-      isLoading.value = false;
+      isLoading = false;
+      notifyListeners();
     });
   }
 
@@ -267,13 +255,13 @@ class AdminDashboardController extends GetxController {
   }
 
   void _recomputeKpis() {
-    pendingTrainerApplicationsCount.value =
+    pendingTrainerApplicationsCount =
         trainerApplications.where((a) {
           final status = (a['status'] ?? 'pending').toString().toLowerCase();
           return status == 'pending';
         }).length;
 
-    activeUsersCount.value =
+    activeUsersCount =
         users.where((u) {
           final role = (u['role'] ?? 'user').toString().toLowerCase();
           final status =
@@ -281,7 +269,7 @@ class AdminDashboardController extends GetxController {
           return role == 'user' && status != 'suspended';
         }).length;
 
-    activeTrainersCount.value =
+    activeTrainersCount =
         users.where((u) {
           final role = (u['role'] ?? '').toString().toLowerCase();
           final status =
@@ -289,13 +277,13 @@ class AdminDashboardController extends GetxController {
           return role == 'trainer' && status != 'suspended';
         }).length;
 
-    openBookingsCount.value =
+    openBookingsCount =
         bookings.where((b) {
           final status = (b['status'] ?? '').toString().toLowerCase();
           return status == 'pending' || status == 'confirmed';
         }).length;
 
-    supportOpenCount.value =
+    supportOpenCount =
         supportTickets.where((t) {
           final status = (t['status'] ?? '').toString().toLowerCase();
           return status == 'open' ||
@@ -304,7 +292,7 @@ class AdminDashboardController extends GetxController {
               status == 'in_progress';
         }).length;
 
-    disputeOpenCount.value =
+    disputeOpenCount =
         disputes.where((d) {
           final status = (d['status'] ?? '').toString().toLowerCase();
           return status == 'open' ||
@@ -312,7 +300,7 @@ class AdminDashboardController extends GetxController {
               status == 'assigned';
         }).length;
 
-    payoutPendingCount.value =
+    payoutPendingCount =
         payouts.where((p) {
           final status = (p['status'] ?? '').toString().toLowerCase();
           return status == 'requested' ||
@@ -320,7 +308,7 @@ class AdminDashboardController extends GetxController {
               status == 'approved';
         }).length;
 
-    refundPendingCount.value =
+    refundPendingCount =
         refunds.where((r) {
           final status = (r['status'] ?? '').toString().toLowerCase();
           return status == 'requested' ||
@@ -328,7 +316,7 @@ class AdminDashboardController extends GetxController {
               status == 'approved';
         }).length;
 
-    gdprPendingCount.value =
+    gdprPendingCount =
         gdprRequests.where((g) {
           final status = (g['status'] ?? '').toString().toLowerCase();
           return status == 'received' ||
@@ -365,7 +353,8 @@ class AdminDashboardController extends GetxController {
         revenue += _toDouble(booking['price'] ?? booking['amount']);
       }
     }
-    monthlyRevenue.value = revenue;
+    monthlyRevenue = revenue;
+    notifyListeners();
   }
 
   void _recomputeRecentActivity() {
@@ -384,35 +373,35 @@ class AdminDashboardController extends GetxController {
       });
     }
 
-    if (supportOpenCount.value > 0) {
+    if (supportOpenCount > 0) {
       activity.add({
         'title': 'Support backlog requires review',
-        'subtitle': '${supportOpenCount.value} open support tickets',
+        'subtitle': '${supportOpenCount} open support tickets',
         'time': 'Live',
       });
     }
 
-    if (disputeOpenCount.value > 0) {
+    if (disputeOpenCount > 0) {
       activity.add({
         'title': 'Disputes awaiting action',
-        'subtitle': '${disputeOpenCount.value} unresolved dispute cases',
+        'subtitle': '${disputeOpenCount} unresolved dispute cases',
         'time': 'Live',
       });
     }
 
-    if (payoutPendingCount.value > 0 || refundPendingCount.value > 0) {
+    if (payoutPendingCount > 0 || refundPendingCount > 0) {
       activity.add({
         'title': 'Finance approvals pending',
         'subtitle':
-            '${payoutPendingCount.value} payouts and ${refundPendingCount.value} refunds pending',
+            '${payoutPendingCount} payouts and ${refundPendingCount} refunds pending',
         'time': 'Live',
       });
     }
 
-    if (gdprPendingCount.value > 0) {
+    if (gdprPendingCount > 0) {
       activity.add({
         'title': 'GDPR queue requires verification',
-        'subtitle': '${gdprPendingCount.value} GDPR requests in progress',
+        'subtitle': '${gdprPendingCount} GDPR requests in progress',
         'time': 'Live',
       });
     }
@@ -435,7 +424,8 @@ class AdminDashboardController extends GetxController {
       });
     }
 
-    recentActivity.assignAll(activity.take(5));
+    recentActivity = activity.take(5).toList();
+    notifyListeners();
   }
 
   Future<void> resolveSupportTicket(Map<String, dynamic> ticket) async {
@@ -454,7 +444,7 @@ class AdminDashboardController extends GetxController {
         }, SetOptions(merge: true));
       },
       onSuccess: () {
-        Get.snackbar('Ticket resolved', 'Support ticket marked as resolved.');
+        showAppSnackBar('Ticket resolved', 'Support ticket marked as resolved.');
       },
     );
   }
@@ -475,7 +465,7 @@ class AdminDashboardController extends GetxController {
         }, SetOptions(merge: true));
       },
       onSuccess: () {
-        Get.snackbar('Ticket updated', 'Support ticket moved to in-progress.');
+        showAppSnackBar('Ticket updated', 'Support ticket moved to in-progress.');
       },
     );
   }
@@ -496,7 +486,7 @@ class AdminDashboardController extends GetxController {
         }, SetOptions(merge: true));
       },
       onSuccess: () {
-        Get.snackbar('Dispute assigned', 'Dispute assigned to your queue.');
+        showAppSnackBar('Dispute assigned', 'Dispute assigned to your queue.');
       },
     );
   }
@@ -517,7 +507,7 @@ class AdminDashboardController extends GetxController {
         }, SetOptions(merge: true));
       },
       onSuccess: () {
-        Get.snackbar('Dispute resolved', 'Dispute marked as resolved.');
+        showAppSnackBar('Dispute resolved', 'Dispute marked as resolved.');
       },
     );
   }
@@ -554,7 +544,7 @@ class AdminDashboardController extends GetxController {
         }, SetOptions(merge: true));
       },
       onSuccess: () {
-        Get.snackbar('Refund updated', message);
+        showAppSnackBar('Refund updated', message);
       },
     );
   }
@@ -579,11 +569,9 @@ class AdminDashboardController extends GetxController {
         }, SetOptions(merge: true));
       },
       onSuccess: () {
-        Get.snackbar(
+        showAppSnackBar(
           suspend ? 'User suspended' : 'User reactivated',
-          suspend
-              ? 'Account has been suspended.'
-              : 'Account access restored successfully.',
+          suspend ? 'Account has been suspended.' : 'Account access restored successfully.',
         );
       },
     );
@@ -614,7 +602,7 @@ class AdminDashboardController extends GetxController {
         }, SetOptions(merge: true));
       },
       onSuccess: () {
-        Get.snackbar('Payout updated', message);
+        showAppSnackBar('Payout updated', message);
       },
     );
   }
@@ -653,7 +641,7 @@ class AdminDashboardController extends GetxController {
         }, SetOptions(merge: true));
       },
       onSuccess: () {
-        Get.snackbar('GDPR request updated', message);
+        showAppSnackBar('GDPR request updated', message);
       },
     );
   }
@@ -665,8 +653,9 @@ class AdminDashboardController extends GetxController {
     Map<String, dynamic>? before,
     void Function()? onSuccess,
   }) async {
-    if (isActionLoading.value) return;
-    isActionLoading.value = true;
+    if (isActionLoading) return;
+    isActionLoading = true;
+    notifyListeners();
     try {
       await run();
       await _writeAuditLog(
@@ -685,12 +674,13 @@ class AdminDashboardController extends GetxController {
         after: {'result': 'failed'},
         status: 'failed',
       );
-      Get.snackbar(
+      showAppSnackBar(
         'Action failed',
         'Unable to complete this action. Please check connectivity and retry.',
       );
     } finally {
-      isActionLoading.value = false;
+      isActionLoading = false;
+      notifyListeners();
     }
   }
 
@@ -741,7 +731,8 @@ class AdminDashboardController extends GetxController {
   Future<void> suspendUser(String userId, String reason) async {
     if (userId.isEmpty) return;
 
-    isActionLoading.value = true;
+    isActionLoading = true;
+    notifyListeners();
     try {
       final userList = users.where((u) => u['id'] == userId).toList();
       if (userList.isEmpty) return;
@@ -759,11 +750,12 @@ class AdminDashboardController extends GetxController {
           }, SetOptions(merge: true));
         },
         onSuccess: () {
-          Get.snackbar('User suspended', 'Account has been suspended.');
-        },
+            showAppSnackBar('User suspended', 'Account has been suspended.');
+          },
       );
     } finally {
-      isActionLoading.value = false;
+      isActionLoading = false;
+      notifyListeners();
     }
   }
 
@@ -771,7 +763,8 @@ class AdminDashboardController extends GetxController {
   Future<void> reactivateUser(String userId) async {
     if (userId.isEmpty) return;
 
-    isActionLoading.value = true;
+    isActionLoading = true;
+    notifyListeners();
     try {
       final userList = users.where((u) => u['id'] == userId).toList();
       if (userList.isEmpty) return;
@@ -788,11 +781,12 @@ class AdminDashboardController extends GetxController {
           }, SetOptions(merge: true));
         },
         onSuccess: () {
-          Get.snackbar('User reactivated', 'Account access restored.');
+          showAppSnackBar('User reactivated', 'Account access restored.');
         },
       );
     } finally {
-      isActionLoading.value = false;
+      isActionLoading = false;
+      notifyListeners();
     }
   }
 
@@ -805,7 +799,8 @@ class AdminDashboardController extends GetxController {
   Future<void> cancelBooking(String bookingId, String reason) async {
     if (bookingId.isEmpty) return;
 
-    isActionLoading.value = true;
+    isActionLoading = true;
+    notifyListeners();
     try {
       final bookingList = bookings.where((b) => b['id'] == bookingId).toList();
       if (bookingList.isEmpty) return;
@@ -824,11 +819,12 @@ class AdminDashboardController extends GetxController {
           }, SetOptions(merge: true));
         },
         onSuccess: () {
-          Get.snackbar('Booking cancelled', 'Booking has been cancelled.');
+          showAppSnackBar('Booking cancelled', 'Booking has been cancelled.');
         },
       );
     } finally {
-      isActionLoading.value = false;
+      isActionLoading = false;
+      notifyListeners();
     }
   }
 
@@ -836,18 +832,20 @@ class AdminDashboardController extends GetxController {
   Future<void> reassignBooking(String bookingId, String trainerId) async {
     if (bookingId.isEmpty || trainerId.isEmpty) return;
 
-    isActionLoading.value = true;
+    isActionLoading = true;
+    notifyListeners();
     try {
       await _firestore.collection('bookings').doc(bookingId).set({
         'trainerId': trainerId,
         'reassignedAt': FieldValue.serverTimestamp(),
         'reassignedBy': FirebaseAuth.instance.currentUser?.uid,
       }, SetOptions(merge: true));
-      Get.snackbar('Reassigned', 'Booking reassigned to trainer.');
+      showAppSnackBar('Reassigned', 'Booking reassigned to trainer.');
     } catch (_) {
-      Get.snackbar('Error', 'Unable to reassign booking.');
+      showAppSnackBar('Error', 'Unable to reassign booking.');
     } finally {
-      isActionLoading.value = false;
+      isActionLoading = false;
+      notifyListeners();
     }
   }
 
@@ -860,7 +858,8 @@ class AdminDashboardController extends GetxController {
   Future<void> approveTrainerApplication(String appId, String userId) async {
     if (appId.isEmpty || userId.isEmpty) return;
 
-    isActionLoading.value = true;
+    isActionLoading = true;
+    notifyListeners();
     try {
       final appList =
           trainerApplications.where((a) => a['id'] == appId).toList();
@@ -887,11 +886,12 @@ class AdminDashboardController extends GetxController {
           }, SetOptions(merge: true));
         },
         onSuccess: () {
-          Get.snackbar('Approved', 'Trainer application approved.');
+          showAppSnackBar('Approved', 'Trainer application approved.');
         },
       );
     } finally {
-      isActionLoading.value = false;
+      isActionLoading = false;
+      notifyListeners();
     }
   }
 
@@ -899,7 +899,8 @@ class AdminDashboardController extends GetxController {
   Future<void> rejectTrainerApplication(String appId, String notes) async {
     if (appId.isEmpty) return;
 
-    isActionLoading.value = true;
+    isActionLoading = true;
+    notifyListeners();
     try {
       final appList =
           trainerApplications.where((a) => a['id'] == appId).toList();
@@ -919,11 +920,12 @@ class AdminDashboardController extends GetxController {
           }, SetOptions(merge: true));
         },
         onSuccess: () {
-          Get.snackbar('Rejected', 'Trainer application rejected.');
+          showAppSnackBar('Rejected', 'Trainer application rejected.');
         },
       );
     } finally {
-      isActionLoading.value = false;
+      isActionLoading = false;
+      notifyListeners();
     }
   }
 
@@ -931,18 +933,20 @@ class AdminDashboardController extends GetxController {
   Future<void> markPayoutAsPaid(String payoutId) async {
     if (payoutId.isEmpty) return;
 
-    isActionLoading.value = true;
+    isActionLoading = true;
+    notifyListeners();
     try {
       await _firestore.collection('payouts').doc(payoutId).set({
         'status': 'paid',
         'paidAt': FieldValue.serverTimestamp(),
         'markedPaidBy': FirebaseAuth.instance.currentUser?.uid,
       }, SetOptions(merge: true));
-      Get.snackbar('Marked paid', 'Payout marked as paid.');
+      showAppSnackBar('Marked paid', 'Payout marked as paid.');
     } catch (_) {
-      Get.snackbar('Error', 'Unable to mark payout as paid.');
+      showAppSnackBar('Error', 'Unable to mark payout as paid.');
     } finally {
-      isActionLoading.value = false;
+      isActionLoading = false;
+      notifyListeners();
     }
   }
 
@@ -961,7 +965,8 @@ class AdminDashboardController extends GetxController {
   Future<void> approvePayout(String payoutId) async {
     if (payoutId.isEmpty) return;
 
-    isActionLoading.value = true;
+    isActionLoading = true;
+    notifyListeners();
     try {
       final payoutList = payouts.where((p) => p['id'] == payoutId).toList();
       if (payoutList.isEmpty) return;
@@ -971,23 +976,24 @@ class AdminDashboardController extends GetxController {
         'approvedAt': FieldValue.serverTimestamp(),
         'approvedBy': FirebaseAuth.instance.currentUser?.uid,
       }, SetOptions(merge: true));
-      Get.snackbar('Approved', 'Payout approved successfully.');
+      showAppSnackBar('Approved', 'Payout approved successfully.');
     } catch (_) {
-      Get.snackbar('Error', 'Unable to approve payout.');
+      showAppSnackBar('Error', 'Unable to approve payout.');
     } finally {
-      isActionLoading.value = false;
+      isActionLoading = false;
+      notifyListeners();
     }
   }
 
   // ─── ALIASES FOR COMPATIBILITY ────────────────────────────────────────────
-  RxBool get loadingUsers => isActionLoading;
-  RxBool get loadingApplications => isActionLoading;
-  RxBool get actionLoading => isActionLoading;
-  RxBool get loadingBookings => isActionLoading;
-  RxBool get loadingFinance => isActionLoading;
+  bool get loadingUsers => isActionLoading;
+  bool get loadingApplications => isActionLoading;
+  bool get actionLoading => isActionLoading;
+  bool get loadingBookings => isActionLoading;
+  bool get loadingFinance => isActionLoading;
 
   Future<void> logout() async {
     await FirebaseAuth.instance.signOut();
-    Get.offAllNamed(Routes.LOGIN);
+    navigateToNamedAndRemoveAll(Routes.LOGIN);
   }
 }

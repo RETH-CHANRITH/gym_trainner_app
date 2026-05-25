@@ -1,21 +1,24 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+// GetX removed for DI; inject services via constructors
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
+// flutter_riverpod not used in this controller
 
 import '../../../routes/app_pages.dart';
 import '../../../services/user_role_service.dart';
 
-class SignUpController extends GetxController {
+class SignUpController extends ChangeNotifier {
   final nameController = TextEditingController();
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
-  final isLoading = false.obs;
+  bool isLoading = false;
 
   final _auth = FirebaseAuth.instance;
 
-  // Get UserRoleService lazily when needed, not at init time
-  UserRoleService get _roleService => Get.find<UserRoleService>();
+  final UserRoleService _roleService;
+
+  SignUpController(this._roleService);
 
   Future<void> signUp() async {
     final name = nameController.text.trim();
@@ -27,37 +30,35 @@ class SignUpController extends GetxController {
         email.isEmpty ||
         password.isEmpty ||
         confirmPassword.isEmpty) {
-      Get.snackbar(
+      showAppSnackBar(
         'Error',
         'Please fill in all fields',
         backgroundColor: const Color(0xFFFF5C5C),
-        colorText: Colors.white,
-        snackPosition: SnackPosition.BOTTOM,
+        textColor: Colors.white,
       );
       return;
     }
     if (password != confirmPassword) {
-      Get.snackbar(
+      showAppSnackBar(
         'Error',
         'Passwords do not match',
         backgroundColor: const Color(0xFFFF5C5C),
-        colorText: Colors.white,
-        snackPosition: SnackPosition.BOTTOM,
+        textColor: Colors.white,
       );
       return;
     }
     if (password.length < 6) {
-      Get.snackbar(
+      showAppSnackBar(
         'Error',
         'Password must be at least 6 characters',
         backgroundColor: const Color(0xFFFF5C5C),
-        colorText: Colors.white,
-        snackPosition: SnackPosition.BOTTOM,
+        textColor: Colors.white,
       );
       return;
     }
 
-    isLoading.value = true;
+    isLoading = true;
+    notifyListeners();
     try {
       final credential = await _auth.createUserWithEmailAndPassword(
         email: email,
@@ -68,38 +69,37 @@ class SignUpController extends GetxController {
         await _roleService.ensureAndGetRole(credential.user!);
       }
       await _auth.signOut();
-      Get.snackbar(
+      showAppSnackBar(
         'Account Created!',
         'Please sign in to continue',
         backgroundColor: const Color(0xFFCBFF47),
-        colorText: const Color(0xFF0A0A0F),
-        snackPosition: SnackPosition.BOTTOM,
+        textColor: const Color(0xFF0A0A0F),
       );
-      Get.offAllNamed(Routes.LOGIN, arguments: {'email': email});
+      navigateToNamedAndRemoveAll(Routes.LOGIN, arguments: {'email': email});
     } on FirebaseAuthException catch (e) {
       String message = 'Registration failed. Please try again.';
       if (e.code == 'email-already-in-use')
         message = 'An account already exists with this email.';
       if (e.code == 'invalid-email') message = 'Invalid email address.';
       if (e.code == 'weak-password') message = 'Password is too weak.';
-      Get.snackbar(
+      showAppSnackBar(
         'Error',
         message,
         backgroundColor: const Color(0xFFFF5C5C),
-        colorText: Colors.white,
-        snackPosition: SnackPosition.BOTTOM,
+        textColor: Colors.white,
       );
     } finally {
-      isLoading.value = false;
+      isLoading = false;
+      notifyListeners();
     }
   }
 
   @override
-  void onClose() {
+  void dispose() {
     nameController.dispose();
     emailController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
-    super.onClose();
+    super.dispose();
   }
 }

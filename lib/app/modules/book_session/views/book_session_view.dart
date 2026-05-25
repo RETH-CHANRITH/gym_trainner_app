@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../config/glass_ui.dart';
+import 'package:gym_trainer/app/providers/app_providers.dart';
 import '../controllers/book_session_controller.dart';
 
 // ─── Design Tokens ──────────────────────────────────────────────────────────
@@ -16,30 +17,19 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class BookSessionView extends GetView<BookSessionController> {
+class BookSessionView extends ConsumerStatefulWidget {
   const BookSessionView({super.key});
 
-  String _uiDate(DateTime date) {
-    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return '${weekdays[date.weekday - 1]}, ${months[date.month - 1]} ${date.day}';
-  }
+  @override
+  ConsumerState<BookSessionView> createState() => _BookSessionViewState();
+}
+
+class _BookSessionViewState extends ConsumerState<BookSessionView> {
+  late BookSessionController controller;
 
   @override
   Widget build(BuildContext context) {
+    controller = ref.watch(bookSessionControllerProvider);
     return Scaffold(
       backgroundColor: ink,
       appBar: AppBar(
@@ -47,7 +37,7 @@ class BookSessionView extends GetView<BookSessionController> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(CupertinoIcons.back, color: Colors.white),
-          onPressed: () => Get.back(),
+          onPressed: () => Navigator.maybePop(context),
         ),
         centerTitle: true,
         title: const Text(
@@ -99,6 +89,27 @@ class BookSessionView extends GetView<BookSessionController> {
     );
   }
 
+  String _uiDate(DateTime date) {
+    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${weekdays[date.weekday - 1]}, ${months[date.month - 1]} ${date.day}';
+  }
+
+  
+
   Widget _buildTrainerCard() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -119,10 +130,10 @@ class BookSessionView extends GetView<BookSessionController> {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
-              child:
-                  controller.portrait.value != null
-                      ? Image.network(
-                        'https://randomuser.me/api/portraits/men/${controller.portrait.value}.jpg',
+                child:
+                    controller.portrait != null
+                        ? Image.network(
+                          'https://randomuser.me/api/portraits/men/${controller.portrait}.jpg',
                         fit: BoxFit.cover,
                         errorBuilder:
                             (_, __, ___) => const Icon(
@@ -143,9 +154,10 @@ class BookSessionView extends GetView<BookSessionController> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Obx(
-                  () => Text(
-                    controller.trainerName.value,
+                AnimatedBuilder(
+                  animation: controller,
+                  builder: (_, __) => Text(
+                    controller.trainerName,
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w700,
@@ -154,9 +166,10 @@ class BookSessionView extends GetView<BookSessionController> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Obx(
-                  () => Text(
-                    controller.specialty.value,
+                AnimatedBuilder(
+                  animation: controller,
+                  builder: (_, __) => Text(
+                    controller.specialty,
                     style: TextStyle(color: muted, fontSize: 13),
                   ),
                 ),
@@ -180,9 +193,10 @@ class BookSessionView extends GetView<BookSessionController> {
                       size: 12,
                     ),
                     const SizedBox(width: 4),
-                    Obx(
-                      () => Text(
-                        '\$${controller.price.value}/session',
+                    AnimatedBuilder(
+                      animation: controller,
+                      builder: (_, __) => Text(
+                        '\$${controller.price}/session',
                         style: TextStyle(color: muted, fontSize: 12),
                       ),
                     ),
@@ -208,49 +222,51 @@ class BookSessionView extends GetView<BookSessionController> {
   }
 
   Widget _buildSessionTypes() {
-    return Obx(
-      () => Row(
-        children:
-            controller.sessionTypes.map((type) {
-              final selected = controller.selectedType.value == type;
-              return Padding(
-                padding: const EdgeInsets.only(right: 10),
-                child: GestureDetector(
-                  onTap: () => controller.pickType(type),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected ? neon.withOpacity(0.15) : card,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: selected ? neon : stroke,
-                        width: selected ? 2 : 1,
-                      ),
-                    ),
-                    child: Text(
-                      type,
-                      style: TextStyle(
-                        color: selected ? neon : muted,
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w400,
-                        fontSize: 13,
-                      ),
-                    ),
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, __) => Row(
+        children: controller.sessionTypes.map((type) {
+          final selected = controller.selectedType == type;
+          return Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: GestureDetector(
+              onTap: () => controller.pickType(type),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: selected ? neon.withOpacity(0.15) : card,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: selected ? neon : stroke,
+                    width: selected ? 2 : 1,
                   ),
                 ),
-              );
-            }).toList(),
+                child: Text(
+                  type,
+                  style: TextStyle(
+                    color: selected ? neon : muted,
+                    fontWeight:
+                        selected ? FontWeight.w700 : FontWeight.w400,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }
 
   Widget _buildDatePicker(BuildContext context) {
-    return Obx(() {
-      final picked = controller.selectedDate.value;
-      return GestureDetector(
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, __) {
+        final picked = controller.selectedDate;
+        return GestureDetector(
         onTap: () async {
           final date = await showDatePicker(
             context: context,
@@ -303,65 +319,62 @@ class BookSessionView extends GetView<BookSessionController> {
             ],
           ),
         ),
+          );
+        },
       );
-    });
   }
 
   Widget _buildSlots(List<Map<String, dynamic>> slots) {
-    return Obx(
-      () => Wrap(
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, __) => Wrap(
         spacing: 10,
         runSpacing: 10,
-        children:
-            slots.map((slot) {
-              final time = slot['time'] as String;
-              final available = slot['available'] as bool;
-              final selected = controller.selectedSlot.value == time;
-              return GestureDetector(
-                onTap: available ? () => controller.pickSlot(time) : null,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color:
-                        !available
-                            ? raised.withOpacity(0.5)
-                            : selected
-                            ? neon.withOpacity(0.15)
-                            : card,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color:
-                          !available
-                              ? stroke.withOpacity(0.4)
-                              : selected
-                              ? neon
-                              : stroke,
-                      width: selected ? 2 : 1,
-                    ),
-                  ),
-                  child: Text(
-                    time,
-                    style: TextStyle(
-                      color:
-                          !available
-                              ? muted.withOpacity(0.4)
-                              : selected
-                              ? neon
-                              : Colors.white,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                      fontSize: 13,
-                      decoration:
-                          !available
-                              ? TextDecoration.lineThrough
-                              : TextDecoration.none,
-                    ),
-                  ),
+        children: slots.map((slot) {
+          final time = slot['time'] as String;
+          final available = slot['available'] as bool;
+          final selected = controller.selectedSlot == time;
+          return GestureDetector(
+            onTap: available ? () => controller.pickSlot(time) : null,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 10,
+              ),
+              decoration: BoxDecoration(
+                color: !available
+                    ? raised.withOpacity(0.5)
+                    : selected
+                        ? neon.withOpacity(0.15)
+                        : card,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: !available
+                      ? stroke.withOpacity(0.4)
+                      : selected
+                          ? neon
+                          : stroke,
+                  width: selected ? 2 : 1,
                 ),
-              );
-            }).toList(),
+              ),
+              child: Text(
+                time,
+                style: TextStyle(
+                  color: !available
+                      ? muted.withOpacity(0.4)
+                      : selected
+                          ? neon
+                          : Colors.white,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                  fontSize: 13,
+                  decoration: !available
+                      ? TextDecoration.lineThrough
+                      : TextDecoration.none,
+                ),
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }
@@ -373,147 +386,150 @@ class BookSessionView extends GetView<BookSessionController> {
       {'label': '+2 Days', 'days': 2},
     ];
 
-    return Obx(
-      () => Wrap(
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, __) => Wrap(
         spacing: 8,
         runSpacing: 8,
-        children:
-            options.map((opt) {
-              final date = DateTime.now().add(
-                Duration(days: opt['days']! as int),
-              );
-              final selected =
-                  controller.selectedDate.value != null &&
-                  controller.selectedDate.value!.year == date.year &&
-                  controller.selectedDate.value!.month == date.month &&
-                  controller.selectedDate.value!.day == date.day;
-              return GestureDetector(
-                onTap: () => controller.pickQuickDate(opt['days']! as int),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected ? neon.withOpacity(0.16) : card,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: selected ? neon : stroke),
-                  ),
-                  child: Text(
-                    opt['label']! as String,
-                    style: TextStyle(
-                      color: selected ? neon : muted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+        children: options.map((opt) {
+          final date = DateTime.now().add(
+            Duration(days: opt['days']! as int),
+          );
+          final selected = controller.selectedDate != null &&
+              controller.selectedDate!.year == date.year &&
+              controller.selectedDate!.month == date.month &&
+              controller.selectedDate!.day == date.day;
+          return GestureDetector(
+            onTap: () => controller.pickQuickDate(opt['days']! as int),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
+              decoration: BoxDecoration(
+                color: selected ? neon.withOpacity(0.16) : card,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: selected ? neon : stroke),
+              ),
+              child: Text(
+                opt['label']! as String,
+                style: TextStyle(
+                  color: selected ? neon : muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
                 ),
-              );
-            }).toList(),
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }
 
   Widget _buildBookingSummary() {
-    return Obx(() {
-      final date = controller.selectedDate.value;
-      final slot = controller.selectedSlot.value;
-      final ready = controller.canConfirm;
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, __) {
+        final date = controller.selectedDate;
+        final slot = controller.selectedSlot;
+        final ready = controller.canConfirm;
 
-      return AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: card,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: ready ? neon.withOpacity(0.7) : stroke),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(CupertinoIcons.doc_text, color: sky, size: 16),
-                const SizedBox(width: 8),
-                const Text(
-                  'Booking Summary',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: ready ? neon.withOpacity(0.7) : stroke),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(CupertinoIcons.doc_text, color: sky, size: 16),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Booking Summary',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
                   ),
-                ),
-                const Spacer(),
-                Text(
-                  '\$${controller.price.value}',
-                  style: const TextStyle(
-                    color: neon,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
+                  const Spacer(),
+                  Text(
+                    '\$${controller.price}',
+                    style: const TextStyle(
+                      color: neon,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Icon(CupertinoIcons.calendar, color: muted, size: 14),
-                const SizedBox(width: 8),
-                Text(
-                  date != null ? _uiDate(date) : 'Select a date',
-                  style: TextStyle(
-                    color: date != null ? Colors.white : muted,
-                    fontSize: 13,
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Icon(CupertinoIcons.calendar, color: muted, size: 14),
+                  const SizedBox(width: 8),
+                  Text(
+                    date != null ? _uiDate(date) : 'Select a date',
+                    style: TextStyle(
+                      color: date != null ? Colors.white : muted,
+                      fontSize: 13,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 16),
-                Icon(CupertinoIcons.clock, color: muted, size: 14),
-                const SizedBox(width: 8),
-                Text(
-                  slot.isNotEmpty ? slot : 'Select time',
-                  style: TextStyle(
-                    color: slot.isNotEmpty ? Colors.white : muted,
-                    fontSize: 13,
+                  const SizedBox(width: 16),
+                  Icon(CupertinoIcons.clock, color: muted, size: 14),
+                  const SizedBox(width: 8),
+                  Text(
+                    slot.isNotEmpty ? slot : 'Select time',
+                    style: TextStyle(
+                      color: slot.isNotEmpty ? Colors.white : muted,
+                      fontSize: 13,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Icon(CupertinoIcons.person_2, color: muted, size: 14),
-                const SizedBox(width: 8),
-                Text(
-                  controller.selectedType.value,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-    });
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(CupertinoIcons.person_2, color: muted, size: 14),
+                  const SizedBox(width: 8),
+                  Text(
+                    controller.selectedType,
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildConfirmButton() {
-    return Obx(() {
-      final enabled = controller.canConfirm && !controller.isSubmitting.value;
-      return SizedBox(
-        width: double.infinity,
-        height: 54,
-        child: ElevatedButton(
-          onPressed: enabled ? controller.confirmBooking : null,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: enabled ? neon : raised,
-            disabledBackgroundColor: raised,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, __) {
+        final enabled = controller.canConfirm && !controller.isSubmitting;
+        return SizedBox(
+          width: double.infinity,
+          height: 54,
+          child: ElevatedButton(
+            onPressed: enabled ? controller.confirmBooking : null,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: enabled ? neon : raised,
+              disabledBackgroundColor: raised,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
-          ),
-          child:
-              controller.isSubmitting.value
-                  ? const SizedBox(
+            child: controller.isSubmitting
+                ? const SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
@@ -521,7 +537,7 @@ class BookSessionView extends GetView<BookSessionController> {
                       valueColor: AlwaysStoppedAnimation<Color>(ink),
                     ),
                   )
-                  : Text(
+                : Text(
                     enabled ? 'Confirm Booking' : 'Select Date & Time',
                     style: TextStyle(
                       fontSize: 16,
@@ -529,8 +545,9 @@ class BookSessionView extends GetView<BookSessionController> {
                       color: enabled ? ink : muted,
                     ),
                   ),
-        ),
-      );
-    });
+          ),
+        );
+      },
+    );
   }
 }

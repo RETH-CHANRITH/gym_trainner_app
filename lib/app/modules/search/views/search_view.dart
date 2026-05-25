@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+// Using Navigator instead of Get for view navigation
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../config/glass_ui.dart';
 import '../controllers/search_controller.dart' as sc;
-import '../../../services/favourites_service.dart';
+import '../../../providers/app_providers.dart';
 
 // ─── Design Tokens ──────────────────────────────────────────────────────────
 const Color ink = Color(0xFF0A0A0F);
@@ -17,11 +18,12 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class SearchView extends GetView<sc.SearchController> {
+class SearchView extends ConsumerWidget {
   const SearchView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(searchControllerProvider);
     return Scaffold(
       backgroundColor: ink,
       body: Stack(
@@ -29,15 +31,15 @@ class SearchView extends GetView<sc.SearchController> {
           Positioned.fill(child: trainerBackground()),
           SafeArea(
             bottom: false,
-            child: Column(
+                child: Column(
               children: [
-                _buildHeader(),
+                _buildHeader(context, ref, controller),
                 const SizedBox(height: 16),
-                _buildSearchBar(),
+                _buildSearchBar(controller),
                 const SizedBox(height: 16),
-                _buildSpecialtyChips(),
+                _buildSpecialtyChips(ref, controller),
                 const SizedBox(height: 16),
-                Expanded(child: _buildResults()),
+                Expanded(child: _buildResults(ref, controller)),
               ],
             ),
           ),
@@ -46,14 +48,14 @@ class SearchView extends GetView<sc.SearchController> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(BuildContext context, WidgetRef ref, sc.SearchController controller) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 24, 0),
       child: Row(
         children: [
           // Back button
           GestureDetector(
-            onTap: () => Get.back(),
+            onTap: () => Navigator.maybePop(context),
             child: Container(
               width: 42,
               height: 42,
@@ -82,14 +84,10 @@ class SearchView extends GetView<sc.SearchController> {
                     fontSize: 24,
                   ),
                 ),
-                Obx(() {
-                  final trainerCount = controller.filtered.length;
-                  final postCount = controller.filteredPosts.length;
-                  return Text(
-                    '$trainerCount trainers • $postCount posts',
-                    style: TextStyle(color: muted, fontSize: 13),
-                  );
-                }),
+                Text(
+                  '${controller.filtered.length} trainers • ${controller.filteredPosts.length} posts',
+                  style: TextStyle(color: muted, fontSize: 13),
+                ),
               ],
             ),
           ),
@@ -115,11 +113,11 @@ class SearchView extends GetView<sc.SearchController> {
     );
   }
 
-  Widget _buildSearchBar() {
+  Widget _buildSearchBar(sc.SearchController controller) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: TextField(
-        onChanged: controller.setQuery,
+        onChanged: (v) => controller.setQuery(v),
         style: const TextStyle(color: Colors.white),
         decoration: InputDecoration(
           hintText: 'Search by name or specialty…',
@@ -148,99 +146,93 @@ class SearchView extends GetView<sc.SearchController> {
     );
   }
 
-  Widget _buildSpecialtyChips() {
+  Widget _buildSpecialtyChips(WidgetRef ref, sc.SearchController controller) {
     return SizedBox(
       height: 38,
-      child: Obx(() {
-        // Capture value synchronously inside Obx so dependency is registered
-        final activeSpec = controller.selectedSpecialty.value;
-        return ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          scrollDirection: Axis.horizontal,
-          itemCount: controller.specialties.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 8),
-          itemBuilder: (_, i) {
-            final spec = controller.specialties[i];
-            final active = activeSpec == spec;
-            return GestureDetector(
-              onTap: () => controller.setSpecialty(spec),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: active ? neon : card,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: active ? neon : stroke,
-                    width: active ? 2 : 1,
-                  ),
-                ),
-                child: Text(
-                  spec,
-                  style: TextStyle(
-                    color: active ? ink : muted,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        scrollDirection: Axis.horizontal,
+        itemCount: controller.specialties.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final spec = controller.specialties[i];
+          final active = controller.selectedSpecialty == spec;
+          return GestureDetector(
+            onTap: () => controller.setSpecialty(spec),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 8,
+              ),
+              decoration: BoxDecoration(
+                color: active ? neon : card,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: active ? neon : stroke,
+                  width: active ? 2 : 1,
                 ),
               ),
-            );
-          },
-        );
-      }),
+              child: Text(
+                spec,
+                style: TextStyle(
+                  color: active ? ink : muted,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
-  Widget _buildResults() {
-    return Obx(() {
-      final trainers = controller.filtered;
-      final posts = controller.filteredPosts;
+  Widget _buildResults(WidgetRef ref, sc.SearchController controller) {
+    final trainers = controller.filtered;
+    final posts = controller.filteredPosts;
 
-      if (controller.isLoading.value && trainers.isEmpty && posts.isEmpty) {
-        return const Center(child: CircularProgressIndicator(color: neon));
-      }
+    if (controller.isLoading && trainers.isEmpty && posts.isEmpty) {
+      return const Center(child: CircularProgressIndicator(color: neon));
+    }
 
-      if (trainers.isEmpty && posts.isEmpty) {
-        return Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(CupertinoIcons.search, color: muted, size: 52),
-              const SizedBox(height: 14),
-              Text(
-                'No trainers or posts match your search',
-                style: TextStyle(color: muted, fontSize: 15),
-              ),
-            ],
-          ),
-        );
-      }
-
-      return ListView.builder(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
-        physics: const BouncingScrollPhysics(),
-        itemCount: trainers.length + posts.length + 2,
-        itemBuilder: (_, i) {
-          if (i == 0) {
-            return _buildSectionTitle('Trainers', trainers.length);
-          }
-
-          final trainerEnd = 1 + trainers.length;
-          if (i < trainerEnd) {
-            return _buildTrainerCard(trainers[i - 1]);
-          }
-
-          if (i == trainerEnd) {
-            return _buildSectionTitle('Trainer Posts', posts.length);
-          }
-
-          return _buildPostCard(posts[i - trainerEnd - 1]);
-        },
+    if (trainers.isEmpty && posts.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(CupertinoIcons.search, color: muted, size: 52),
+            const SizedBox(height: 14),
+            Text(
+              'No trainers or posts match your search',
+              style: TextStyle(color: muted, fontSize: 15),
+            ),
+          ],
+        ),
       );
-    });
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+      physics: const BouncingScrollPhysics(),
+      itemCount: trainers.length + posts.length + 2,
+      itemBuilder: (ctx, i) {
+        if (i == 0) {
+          return _buildSectionTitle('Trainers', trainers.length);
+        }
+
+        final trainerEnd = 1 + trainers.length;
+        if (i < trainerEnd) {
+          return _buildTrainerCard(ctx, ref, controller, trainers[i - 1]);
+        }
+
+        if (i == trainerEnd) {
+          return _buildSectionTitle('Trainer Posts', posts.length);
+        }
+
+        return _buildPostCard(controller, posts[i - trainerEnd - 1]);
+      },
+    );
   }
 
   Widget _buildSectionTitle(String title, int count) {
@@ -263,13 +255,13 @@ class SearchView extends GetView<sc.SearchController> {
     );
   }
 
-  Widget _buildTrainerCard(Map<String, dynamic> t) {
+  Widget _buildTrainerCard(BuildContext context, WidgetRef ref, sc.SearchController controller, Map<String, dynamic> t) {
     final isAvailable = t['isAvailable'] == true;
     final trainerImage = (t['image'] ?? '').toString();
-    final favSvc = Get.find<FavouritesService>();
+    final favSvc = ref.watch(favouritesServiceProvider);
     final trainerName = (t['name'] ?? 'Trainer').toString();
     return GestureDetector(
-      onTap: () => Get.toNamed('/trainer-details', arguments: t),
+      onTap: () => Navigator.of(context).pushNamed('/trainer-details', arguments: t),
       child: Container(
         margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(16),
@@ -409,32 +401,33 @@ class SearchView extends GetView<sc.SearchController> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Obx(() {
-                  final isFav = favSvc.isFavourite(trainerName);
-                  return GestureDetector(
-                    onTap: () => favSvc.toggle(t),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: isFav ? coral.withValues(alpha: 0.15) : raised,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: isFav ? coral : stroke,
-                          width: 1.5,
+                GestureDetector(
+                  onTap: () => favSvc.toggle(t),
+                  child: AnimatedBuilder(
+                    animation: favSvc,
+                    builder: (_, __) {
+                      final isFav = favSvc.isFavourite(trainerName);
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: isFav ? coral.withValues(alpha: 0.15) : raised,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isFav ? coral : stroke,
+                            width: 1.5,
+                          ),
                         ),
-                      ),
-                      child: Icon(
-                        isFav
-                            ? CupertinoIcons.heart_fill
-                            : CupertinoIcons.heart,
-                        color: isFav ? coral : muted,
-                        size: 16,
-                      ),
-                    ),
-                  );
-                }),
+                        child: Icon(
+                          isFav ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
+                          color: isFav ? coral : muted,
+                          size: 16,
+                        ),
+                      );
+                    },
+                  ),
+                ),
               ],
             ),
           ],
@@ -443,7 +436,7 @@ class SearchView extends GetView<sc.SearchController> {
     );
   }
 
-  Widget _buildPostCard(Map<String, dynamic> post) {
+  Widget _buildPostCard(sc.SearchController controller, Map<String, dynamic> post) {
     final trainerName =
         (post['trainerName'] ?? post['authorName'] ?? 'Trainer').toString();
     final title = (post['title'] ?? '').toString().trim();
@@ -556,33 +549,32 @@ class SearchView extends GetView<sc.SearchController> {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children:
-                    tags
-                        .take(4)
-                        .map(
-                          (tag) => Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: lilac.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: lilac.withValues(alpha: 0.35),
-                              ),
-                            ),
-                            child: Text(
-                              '#$tag',
-                              style: const TextStyle(
-                                color: lilac,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                children: tags
+                    .take(4)
+                    .map(
+                      (tag) => Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: lilac.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: lilac.withValues(alpha: 0.35),
                           ),
-                        )
-                        .toList(),
+                        ),
+                        child: Text(
+                          '#$tag',
+                          style: const TextStyle(
+                            color: lilac,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
               ),
             ],
             const SizedBox(height: 10),

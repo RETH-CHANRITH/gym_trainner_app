@@ -3,37 +3,49 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
-import 'package:get/get.dart';
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../routes/app_pages.dart';
 import '../../../services/user_profile_service.dart';
 
-class TrainerDashboardController extends GetxController {
-  TrainerDashboardController({FirebaseFirestore? firestore})
-    : _firestore = firestore ?? FirebaseFirestore.instance;
+class TrainerDashboardController extends ChangeNotifier {
+  final UserProfileService _profileService;
+
+  TrainerDashboardController({FirebaseFirestore? firestore, required UserProfileService profileService})
+      : _firestore = firestore ?? FirebaseFirestore.instance,
+        _profileService = profileService {
+    // initialize from current user and start listeners
+    final user = FirebaseAuth.instance.currentUser;
+    final name = user?.displayName?.trim();
+    if (name != null && name.isNotEmpty) {
+      displayName = name;
+    }
+    profilePhotoUrl = FirebaseAuth.instance.currentUser?.photoURL?.trim() ?? '';
+    _listenTrainerData();
+  }
 
   final FirebaseFirestore _firestore;
 
-  final displayName = 'Trainer'.obs;
-  final profilePhotoUrl = ''.obs;
-  final currentTabIndex = 0.obs;
-  final isLoading = true.obs;
-  final isSavingProfile = false.obs;
-  final isActionLoading = false.obs;
+  String displayName = 'Trainer';
+  String profilePhotoUrl = '';
+  int currentTabIndex = 0;
+  bool isLoading = true;
+  bool isSavingProfile = false;
+  bool isActionLoading = false;
 
-  final profile = <String, dynamic>{}.obs;
-  final bookings = <Map<String, dynamic>>[].obs;
-  final reviews = <Map<String, dynamic>>[].obs;
-  final payouts = <Map<String, dynamic>>[].obs;
-  final posts = <Map<String, dynamic>>[].obs;
+  Map<String, dynamic> profile = <String, dynamic>{};
+  List<Map<String, dynamic>> bookings = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> reviews = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> payouts = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> posts = <Map<String, dynamic>>[];
 
-  final pendingBookingsCount = 0.obs;
-  final todaySessionsCount = 0.obs;
-  final monthlyIncome = 0.0.obs;
-  final avgRating = 0.0.obs;
-  final totalReviews = 0.obs;
+  int pendingBookingsCount = 0;
+  int todaySessionsCount = 0;
+  double monthlyIncome = 0.0;
+  double avgRating = 0.0;
+  int totalReviews = 0;
 
   final sessionPriceController = TextEditingController();
   final bioController = TextEditingController();
@@ -45,10 +57,10 @@ class TrainerDashboardController extends GetxController {
   final postCaptionController = TextEditingController();
   final postTagsController = TextEditingController();
 
-  final isUploadingPostImage = false.obs;
-  final isCreatingPost = false.obs;
-  final draftPostImageUrl = ''.obs;
-  final selectedPostCategory = 'Workout'.obs;
+  bool isUploadingPostImage = false;
+  bool isCreatingPost = false;
+  String draftPostImageUrl = '';
+  String selectedPostCategory = 'Workout';
 
   static const List<String> postCategories = [
     'Workout',
@@ -58,26 +70,13 @@ class TrainerDashboardController extends GetxController {
     'Announcement',
   ];
 
-  final availability = <String, Map<String, dynamic>>{}.obs;
+  Map<String, Map<String, dynamic>> availability = <String, Map<String, dynamic>>{};
   final _subs = <StreamSubscription<dynamic>>[];
   final _picker = ImagePicker();
   final _supabase = Supabase.instance.client;
 
   @override
-  void onInit() {
-    super.onInit();
-    final user = FirebaseAuth.instance.currentUser;
-    final name = user?.displayName?.trim();
-    if (name != null && name.isNotEmpty) {
-      displayName.value = name;
-    }
-    profilePhotoUrl.value = user?.photoURL?.trim() ?? '';
-
-    _listenTrainerData();
-  }
-
-  @override
-  void onClose() {
+  void dispose() {
     for (final sub in _subs) {
       sub.cancel();
     }
@@ -90,7 +89,7 @@ class TrainerDashboardController extends GetxController {
     postTitleController.dispose();
     postCaptionController.dispose();
     postTagsController.dispose();
-    super.onClose();
+    super.dispose();
   }
 
   List<Map<String, dynamic>> get pendingBookings {
@@ -179,9 +178,10 @@ class TrainerDashboardController extends GetxController {
   Future<void> saveProfile() async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
-    if (isSavingProfile.value) return;
+    if (isSavingProfile) return;
 
-    isSavingProfile.value = true;
+    isSavingProfile = true;
+    notifyListeners();
     try {
       await _firestore.collection('trainerProfiles').doc(uid).set({
         'bio': bioController.text.trim(),
@@ -198,11 +198,12 @@ class TrainerDashboardController extends GetxController {
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
-      Get.snackbar('Profile saved', 'Trainer profile updated successfully.');
+      showAppSnackBar('Profile saved', 'Trainer profile updated successfully.');
     } catch (_) {
-      Get.snackbar('Save failed', 'Could not update trainer profile.');
+      showAppSnackBar('Save failed', 'Could not update trainer profile.');
     } finally {
-      isSavingProfile.value = false;
+      isSavingProfile = false;
+      notifyListeners();
     }
   }
 
@@ -265,7 +266,7 @@ class TrainerDashboardController extends GetxController {
     if (uid == null) return;
     final amount = double.tryParse(payoutAmountController.text.trim()) ?? 0;
     if (amount <= 0) {
-      Get.snackbar('Invalid amount', 'Enter a valid payout amount.');
+      showAppSnackBar('Invalid amount', 'Enter a valid payout amount.');
       return;
     }
 
@@ -277,23 +278,20 @@ class TrainerDashboardController extends GetxController {
         'requestedAt': FieldValue.serverTimestamp(),
       });
       payoutAmountController.clear();
-      Get.snackbar(
-        'Payout requested',
-        'Your withdrawal request was submitted.',
-      );
+      showAppSnackBar('Payout requested', 'Your withdrawal request was submitted.');
     } catch (_) {
-      Get.snackbar('Request failed', 'Could not submit payout request.');
+      showAppSnackBar('Request failed', 'Could not submit payout request.');
     }
   }
 
   Future<void> logout() async {
     await FirebaseAuth.instance.signOut();
-    Get.offAllNamed(Routes.LOGIN);
+    navigateToNamedAndRemoveAll(Routes.LOGIN);
   }
 
   Future<void> pickAndUploadPostImage() async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null || isUploadingPostImage.value) return;
+    if (uid == null || isUploadingPostImage) return;
 
     final picked = await _picker.pickImage(
       source: ImageSource.gallery,
@@ -304,7 +302,8 @@ class TrainerDashboardController extends GetxController {
 
     if (picked == null) return;
 
-    isUploadingPostImage.value = true;
+    isUploadingPostImage = true;
+    notifyListeners();
     try {
       final bytes = await picked.readAsBytes();
       final ext = picked.path.split('.').last.toLowerCase();
@@ -323,14 +322,16 @@ class TrainerDashboardController extends GetxController {
             ),
           );
 
-      draftPostImageUrl.value = _supabase.storage
+        draftPostImageUrl = _supabase.storage
           .from('images')
           .getPublicUrl(path);
-      Get.snackbar('Image uploaded', 'Post image is ready.');
+        showAppSnackBar('Image uploaded', 'Post image is ready.');
+        notifyListeners();
     } catch (_) {
-      Get.snackbar('Upload failed', 'Could not upload the post image.');
+      showAppSnackBar('Upload failed', 'Could not upload the post image.');
     } finally {
-      isUploadingPostImage.value = false;
+      isUploadingPostImage = false;
+      notifyListeners();
     }
   }
 
@@ -338,8 +339,9 @@ class TrainerDashboardController extends GetxController {
     postTitleController.clear();
     postCaptionController.clear();
     postTagsController.clear();
-    selectedPostCategory.value = postCategories.first;
-    draftPostImageUrl.value = '';
+    selectedPostCategory = postCategories.first;
+    draftPostImageUrl = '';
+    notifyListeners();
   }
 
   Future<bool> createPostDraft({
@@ -352,33 +354,34 @@ class TrainerDashboardController extends GetxController {
     postTitleController.text = title;
     postCaptionController.text = caption;
     postTagsController.text = tags;
-    selectedPostCategory.value = category;
+    selectedPostCategory = category;
     return createPost(selectedDate: selectedDate);
   }
 
   Future<bool> createPost({DateTime? selectedDate}) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null || isCreatingPost.value) return false;
+    if (uid == null || isCreatingPost) return false;
 
     final title = postTitleController.text.trim();
     final caption = postCaptionController.text.trim();
     if (title.isEmpty && caption.isEmpty) {
-      Get.snackbar('Missing content', 'Add a title or caption for your post.');
+      showAppSnackBar('Missing content', 'Add a title or caption for your post.');
       return false;
     }
 
-    isCreatingPost.value = true;
+    isCreatingPost = true;
+    notifyListeners();
     try {
       final date = selectedDate ?? DateTime.now();
       await _firestore.collection('trainerPosts').add({
         'trainerId': uid,
-        'trainerName': displayName.value,
-        'trainerPhotoUrl': profilePhotoUrl.value,
+        'trainerName': displayName,
+        'trainerPhotoUrl': profilePhotoUrl,
         'title': title,
         'caption': caption,
-        'category': selectedPostCategory.value,
+        'category': selectedPostCategory,
         'tags': _splitCsv(postTagsController.text),
-        'imageUrl': draftPostImageUrl.value,
+        'imageUrl': draftPostImageUrl,
         'likesCount': 0,
         'commentsCount': 0,
         'isActive': true,
@@ -392,78 +395,82 @@ class TrainerDashboardController extends GetxController {
       });
 
       clearPostDraft();
-      Get.snackbar('Post published', 'Your trainer post is now live.');
+      showAppSnackBar('Post published', 'Your trainer post is now live.');
       return true;
     } catch (_) {
-      Get.snackbar('Post failed', 'Could not publish this post.');
+      showAppSnackBar('Post failed', 'Could not publish this post.');
       return false;
     } finally {
-      isCreatingPost.value = false;
+      isCreatingPost = false;
+      notifyListeners();
     }
   }
 
   Future<void> togglePostVisibility(Map<String, dynamic> post) async {
-    if (isActionLoading.value) return;
+    if (isActionLoading) return;
     final postId = post['id']?.toString();
     if (postId == null || postId.isEmpty) return;
 
-    isActionLoading.value = true;
+    isActionLoading = true;
+    notifyListeners();
     try {
       final isActive = post['isActive'] != false;
       await _firestore.collection('trainerPosts').doc(postId).set({
         'isActive': !isActive,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      Get.snackbar(
+      showAppSnackBar(
         isActive ? 'Post archived' : 'Post activated',
-        isActive
-            ? 'This post is now hidden from your public feed.'
-            : 'This post is visible again.',
+        isActive ? 'This post is now hidden from your public feed.' : 'This post is visible again.',
       );
     } catch (_) {
-      Get.snackbar('Update failed', 'Could not update post visibility.');
+      showAppSnackBar('Update failed', 'Could not update post visibility.');
     } finally {
-      isActionLoading.value = false;
+      isActionLoading = false;
+      notifyListeners();
     }
   }
 
   Future<void> deletePost(Map<String, dynamic> post) async {
-    if (isActionLoading.value) return;
+    if (isActionLoading) return;
     final postId = post['id']?.toString();
     if (postId == null || postId.isEmpty) return;
 
-    isActionLoading.value = true;
+    isActionLoading = true;
+    notifyListeners();
     try {
       await _firestore.collection('trainerPosts').doc(postId).delete();
-      Get.snackbar('Post deleted', 'Trainer post removed successfully.');
+      showAppSnackBar('Post deleted', 'Trainer post removed successfully.');
     } catch (_) {
-      Get.snackbar('Delete failed', 'Could not delete this post.');
+      showAppSnackBar('Delete failed', 'Could not delete this post.');
     } finally {
-      isActionLoading.value = false;
+      isActionLoading = false;
+      notifyListeners();
     }
   }
 
   Future<void> updateProfilePhoto() async {
     try {
-      final profileService = Get.find<UserProfileService>();
-      final ok = await profileService.pickAndUploadProfilePhoto();
+      final ok = await _profileService.pickAndUploadProfilePhoto();
       if (ok) {
-        profilePhotoUrl.value = profileService.photoUrl.value;
+        profilePhotoUrl = _profileService.photoUrl.value;
+        notifyListeners();
         final uid = FirebaseAuth.instance.currentUser?.uid;
         if (uid != null && uid.isNotEmpty) {
           await _firestore.collection('trainerProfiles').doc(uid).set({
-            'photoUrl': profilePhotoUrl.value,
+            'photoUrl': profilePhotoUrl,
             'updatedAt': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true));
         }
       }
     } catch (_) {
-      Get.snackbar('Photo update failed', 'Could not update trainer photo.');
+      showAppSnackBar('Photo update failed', 'Could not update trainer photo.');
     }
   }
 
   void changeTab(int index) {
-    currentTabIndex.value = index;
+    currentTabIndex = index;
+    notifyListeners();
   }
 
   Future<Map<String, dynamic>> loadReviewerProfile(
@@ -560,7 +567,8 @@ class TrainerDashboardController extends GetxController {
   void _listenTrainerData() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
-      isLoading.value = false;
+      isLoading = false;
+      notifyListeners();
       return;
     }
 
@@ -570,12 +578,13 @@ class TrainerDashboardController extends GetxController {
         final data = doc.data() ?? {};
         final name = (data['name'] ?? data['fullName'] ?? '').toString().trim();
         if (name.isNotEmpty) {
-          displayName.value = name;
+          displayName = name;
         }
         final docPhoto = (data['photoUrl'] ?? '').toString().trim();
         if (docPhoto.isNotEmpty) {
-          profilePhotoUrl.value = docPhoto;
+          profilePhotoUrl = docPhoto;
         }
+        notifyListeners();
       }),
     );
 
@@ -584,10 +593,10 @@ class TrainerDashboardController extends GetxController {
         doc,
       ) {
         final data = doc.data() ?? {};
-        profile.assignAll(data);
+        profile = Map<String, dynamic>.from(data);
         final profilePhoto = (data['photoUrl'] ?? '').toString().trim();
         if (profilePhoto.isNotEmpty) {
-          profilePhotoUrl.value = profilePhoto;
+          profilePhotoUrl = profilePhoto;
         }
         bioController.text = (data['bio'] ?? '').toString();
         sessionPriceController.text = (data['sessionPrice'] ?? '').toString();
@@ -597,7 +606,7 @@ class TrainerDashboardController extends GetxController {
 
         final rawAvailability = data['availability'];
         if (rawAvailability is Map) {
-          availability.assignAll(
+          availability = Map<String, Map<String, dynamic>>.from(
             rawAvailability.map((key, value) {
               final dayKey = key.toString();
               final dayValue =
@@ -608,6 +617,7 @@ class TrainerDashboardController extends GetxController {
             }),
           );
         }
+        notifyListeners();
       }),
     );
 
@@ -618,8 +628,9 @@ class TrainerDashboardController extends GetxController {
           .limit(200)
           .snapshots()
           .listen((snap) {
-            bookings.assignAll(snap.docs.map((d) => {'id': d.id, ...d.data()}));
+            bookings = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
             _recomputeBookingKpis();
+            notifyListeners();
           }, onError: (_) {}),
     );
 
@@ -630,8 +641,9 @@ class TrainerDashboardController extends GetxController {
           .limit(100)
           .snapshots()
           .listen((snap) {
-            reviews.assignAll(snap.docs.map((d) => {'id': d.id, ...d.data()}));
+            reviews = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
             _recomputeRatings();
+            notifyListeners();
           }, onError: (_) {}),
     );
 
@@ -642,7 +654,8 @@ class TrainerDashboardController extends GetxController {
           .limit(100)
           .snapshots()
           .listen((snap) {
-            payouts.assignAll(snap.docs.map((d) => {'id': d.id, ...d.data()}));
+            payouts = snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
+            notifyListeners();
           }, onError: (_) {}),
     );
 
@@ -661,25 +674,27 @@ class TrainerDashboardController extends GetxController {
                 b['createdAt'] ?? b['createdAtClient'],
               ).compareTo(_toEpochMs(a['createdAt'] ?? a['createdAtClient'])),
             );
-            posts.assignAll(mapped);
+            posts = mapped;
+            notifyListeners();
           }, onError: (_) {}),
     );
 
     Future<void>.delayed(const Duration(milliseconds: 500), () {
-      isLoading.value = false;
+      isLoading = false;
+      notifyListeners();
     });
   }
 
   void _recomputeBookingKpis() {
-    pendingBookingsCount.value =
+    pendingBookingsCount =
         bookings.where((b) {
           final status = (b['status'] ?? '').toString().toLowerCase();
           return status == 'pending' || status == 'requested';
         }).length;
 
     final now = DateTime.now();
-    todaySessionsCount.value =
-        bookings.where((b) {
+    todaySessionsCount =
+      bookings.where((b) {
           final dt = _toDateTime(b['scheduledAt'] ?? b['sessionAt']);
           if (dt == null) return false;
           return dt.year == now.year &&
@@ -688,7 +703,7 @@ class TrainerDashboardController extends GetxController {
         }).length;
 
     final startOfMonth = DateTime(now.year, now.month, 1);
-    monthlyIncome.value = bookings.fold(0.0, (runningTotal, booking) {
+    monthlyIncome = bookings.fold(0.0, (runningTotal, booking) {
       final status = (booking['status'] ?? '').toString().toLowerCase();
       if (status != 'completed' && booking['paid'] != true) {
         return runningTotal;
@@ -700,23 +715,27 @@ class TrainerDashboardController extends GetxController {
       final amount = _toDouble(booking['amount'] ?? booking['price']);
       return runningTotal + amount;
     });
+    notifyListeners();
   }
 
   void _recomputeRatings() {
-    totalReviews.value = reviews.length;
+    totalReviews = reviews.length;
     if (reviews.isEmpty) {
-      avgRating.value = 0;
+      avgRating = 0;
+      notifyListeners();
       return;
     }
 
     final values =
         reviews.map((r) => _toDouble(r['rating'])).where((v) => v > 0).toList();
     if (values.isEmpty) {
-      avgRating.value = 0;
+      avgRating = 0;
+      notifyListeners();
       return;
     }
 
-    avgRating.value = values.reduce((a, b) => a + b) / values.length;
+    avgRating = values.reduce((a, b) => a + b) / values.length;
+    notifyListeners();
   }
 
   Future<void> _setBookingStatus(
@@ -724,11 +743,12 @@ class TrainerDashboardController extends GetxController {
     String status, {
     String? reason,
   }) async {
-    if (isActionLoading.value) return;
+    if (isActionLoading) return;
     final bookingId = booking['id']?.toString();
     if (bookingId == null || bookingId.isEmpty) return;
 
-    isActionLoading.value = true;
+    isActionLoading = true;
+    notifyListeners();
     try {
       await _firestore.collection('bookings').doc(bookingId).set({
         'status': status,
@@ -736,11 +756,12 @@ class TrainerDashboardController extends GetxController {
         'updatedBy': FirebaseAuth.instance.currentUser?.uid,
         if (reason != null) 'statusReason': reason,
       }, SetOptions(merge: true));
-      Get.snackbar('Booking updated', 'Status set to $status.');
+      showAppSnackBar('Booking updated', 'Status set to $status.');
     } catch (_) {
-      Get.snackbar('Action failed', 'Could not update this booking.');
+      showAppSnackBar('Action failed', 'Could not update this booking.');
     } finally {
-      isActionLoading.value = false;
+      isActionLoading = false;
+      notifyListeners();
     }
   }
 

@@ -1,16 +1,17 @@
-import 'package:get/get.dart';
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 
-class StreakDetailsController extends GetxController {
+class StreakDetailsController extends ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  var streak = 0.obs;
-  var streakHistory = <Map<String, dynamic>>[].obs;
+  int streak = 0;
+  List<Map<String, dynamic>> streakHistory = [];
 
-  @override
-  void onInit() {
-    super.onInit();
+  StreamSubscription? _sub;
+
+  StreakDetailsController() {
     _listenToStreakData();
   }
 
@@ -18,21 +19,22 @@ class StreakDetailsController extends GetxController {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
-    _firestore.collection('users').doc(user.uid).snapshots().listen((doc) {
+    _sub = _firestore.collection('users').doc(user.uid).snapshots().listen((doc) {
       if (!doc.exists) return;
       final data = doc.data() ?? const <String, dynamic>{};
 
-      streak.value = (data['streak'] as num?)?.toInt() ?? 0;
+      streak = (data['streak'] as num?)?.toInt() ?? 0;
 
       // Generate sample history for display
       _generateStreakHistory();
+      notifyListeners();
     });
   }
 
   void _generateStreakHistory() {
     final history = <Map<String, dynamic>>[];
-    for (int i = 0; i < streak.value; i++) {
-      final daysAgo = streak.value - 1 - i;
+    for (int i = 0; i < streak; i++) {
+      final daysAgo = streak - 1 - i;
       final date = DateTime.now().subtract(Duration(days: daysAgo));
       history.add({
         'date': date,
@@ -42,11 +44,12 @@ class StreakDetailsController extends GetxController {
         'completed': true,
       });
     }
-    streakHistory.assignAll(history);
+    streakHistory = history;
   }
 
   @override
-  void onClose() {
-    super.onClose();
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
   }
 }

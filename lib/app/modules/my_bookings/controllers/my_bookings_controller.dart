@@ -1,36 +1,31 @@
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
+// Get is no longer required here after snackbar migration.
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
 import '../../../services/bookings_service.dart';
 import '../../wallet/controllers/wallet_controller.dart';
 
-class MyBookingsController extends GetxController {
-  var tabIndex = 0.obs;
+class MyBookingsController extends ChangeNotifier {
+  int tabIndex = 0;
 
-  BookingsService get _bookings => Get.find<BookingsService>();
+  final BookingsService _bookings;
+  final WalletController _wallet;
 
-  @override
-  void onInit() {
-    super.onInit();
-    // Allow the caller to pre-select the Past tab via Get.arguments.
-    final args = Get.arguments;
-    if (args is Map && args['tab'] == 1) tabIndex.value = 1;
+  MyBookingsController(this._bookings, this._wallet);
+
+  /// Live reference — reacts instantly to any change made elsewhere.
+  List<Map<String, dynamic>> get upcomingBookings => _bookings.upcomingBookings;
+
+  /// Live reference — reacts instantly to any change made elsewhere.
+  List<Map<String, dynamic>> get pastBookings => _bookings.pastBookings;
+
+  void setTab(int index) {
+    tabIndex = index;
+    notifyListeners();
   }
-
-  /// Live reference — reacts instantly to any change made elsewhere.
-  RxList<Map<String, dynamic>> get upcomingBookings =>
-      _bookings.upcomingBookings;
-
-  /// Live reference — reacts instantly to any change made elsewhere.
-  RxList<Map<String, dynamic>> get pastBookings => _bookings.pastBookings;
-
-  void setTab(int index) => tabIndex.value = index;
 
   void cancelBooking(int index) {
     _bookings.cancelBooking(index);
-    Get.snackbar(
-      'Booking Cancelled',
-      'Your session has been cancelled.',
-      snackPosition: SnackPosition.BOTTOM,
-    );
+    showAppSnackBar('Booking Cancelled', 'Your session has been cancelled.');
   }
 
   void payForSession(int index) {
@@ -38,19 +33,14 @@ class MyBookingsController extends GetxController {
     final trainerName = booking['trainer'] as String;
     final price = booking['price'] as int;
     final portrait = booking['portrait'] as int?;
-    final wallet = Get.find<WalletController>();
-    final success = wallet.payForSession(
+    final success = _wallet.payForSession(
       trainerName,
       price,
       portrait: portrait,
     );
     if (success) {
       _bookings.markPaid(index);
-      Get.snackbar(
-        'Payment Successful',
-        '\$$price paid for your session with $trainerName.',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      showAppSnackBar('Payment Successful', '\$$price paid for your session with $trainerName.');
     }
   }
 }

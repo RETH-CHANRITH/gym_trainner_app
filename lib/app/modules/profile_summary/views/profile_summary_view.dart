@@ -1,16 +1,17 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_trainer/app/providers/app_providers.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../controllers/profile_summary_controller.dart';
 import '../../../../config/glass_ui.dart';
 
 // ─── Design Tokens (matching home_view) ────────────────────────────────────────
-class ProfileSummaryView extends GetView<ProfileSummaryController> {
+class ProfileSummaryView extends ConsumerWidget {
   const ProfileSummaryView({Key? key}) : super(key: key);
 
-  Future<void> _openEditSheet(BuildContext context) async {
+  Future<void> _openEditSheet(BuildContext context, ProfileSummaryController controller) async {
     final p = controller.profile;
     final nameCtrl = TextEditingController(text: p.name.value);
     final ageCtrl = TextEditingController(text: p.age.value.toString());
@@ -32,23 +33,22 @@ class ProfileSummaryView extends GetView<ProfileSummaryController> {
     ];
     final fitnessLevels = ['Beginner', 'Intermediate', 'Advanced'];
 
-    final selectedGender =
-        (genders.contains(p.gender.value) ? p.gender.value : genders.first).obs;
-    final selectedGoal =
-        (goals.contains(p.fitnessGoal.value)
-                ? p.fitnessGoal.value
-                : goals.first)
-            .obs;
-    final selectedActivity =
-        (activities.contains(p.activityLevel.value)
-                ? p.activityLevel.value
-                : activities.first)
-            .obs;
-    final selectedFitness =
-        (fitnessLevels.contains(p.fitnessLevel.value)
-                ? p.fitnessLevel.value
-                : fitnessLevels.first)
-            .obs;
+    final selectedGender = ValueNotifier<String>(
+      genders.contains(p.gender.value) ? p.gender.value : genders.first,
+    );
+    final selectedGoal = ValueNotifier<String>(
+      goals.contains(p.fitnessGoal.value) ? p.fitnessGoal.value : goals.first,
+    );
+    final selectedActivity = ValueNotifier<String>(
+      activities.contains(p.activityLevel.value)
+          ? p.activityLevel.value
+          : activities.first,
+    );
+    final selectedFitness = ValueNotifier<String>(
+      fitnessLevels.contains(p.fitnessLevel.value)
+          ? p.fitnessLevel.value
+          : fitnessLevels.first,
+    );
 
     await showModalBottomSheet<void>(
       context: context,
@@ -91,28 +91,29 @@ class ProfileSummaryView extends GetView<ProfileSummaryController> {
                     ),
                     const SizedBox(height: 14),
                     Center(
-                      child: Obx(() {
-                        final p = controller.profile;
-                        return Column(
-                          children: [
-                            Stack(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(3),
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [kNeon, kSky],
+                      child: AnimatedBuilder(
+                        animation: controller,
+                        builder: (_, __) {
+                          final p = controller.profile;
+                          return Column(
+                            children: [
+                              Stack(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(3),
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [kNeon, kSky],
+                                      ),
+                                      borderRadius: BorderRadius.circular(48),
                                     ),
-                                    borderRadius: BorderRadius.circular(48),
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(45),
-                                    child: SizedBox(
-                                      width: 90,
-                                      height: 90,
-                                      child:
-                                          p.photoUrl.value.isNotEmpty
-                                              ? Image.network(
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(45),
+                                      child: SizedBox(
+                                        width: 90,
+                                        height: 90,
+                                        child: p.photoUrl.value.isNotEmpty
+                                            ? Image.network(
                                                 p.photoUrl.value,
                                                 fit: BoxFit.cover,
                                                 errorBuilder:
@@ -127,7 +128,7 @@ class ProfileSummaryView extends GetView<ProfileSummaryController> {
                                                       ),
                                                     ),
                                               )
-                                              : Container(
+                                            : Container(
                                                 color: const Color(0xFF1E1E28),
                                                 child: const Icon(
                                                   Icons.person_rounded,
@@ -135,62 +136,61 @@ class ProfileSummaryView extends GetView<ProfileSummaryController> {
                                                   size: 30,
                                                 ),
                                               ),
+                                      ),
                                     ),
                                   ),
-                                ),
-                                Positioned(
-                                  right: 0,
-                                  bottom: 0,
-                                  child: Container(
-                                    width: 32,
-                                    height: 32,
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [kNeon, kSky],
+                                  Positioned(
+                                    right: 0,
+                                    bottom: 0,
+                                    child: Container(
+                                      width: 32,
+                                      height: 32,
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(
+                                          colors: [kNeon, kSky],
+                                        ),
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(
+                                          color: const Color(0xFF17171F),
+                                          width: 2,
+                                        ),
                                       ),
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(
-                                        color: const Color(0xFF17171F),
-                                        width: 2,
-                                      ),
-                                    ),
-                                    child:
-                                        p.isUploadingPhoto.value
-                                            ? const Padding(
+                                      child: p.isUploadingPhoto.value
+                                          ? const Padding(
                                               padding: EdgeInsets.all(7),
                                               child: CircularProgressIndicator(
                                                 strokeWidth: 2,
                                                 color: kInk,
                                               ),
                                             )
-                                            : const Icon(
+                                          : const Icon(
                                               Icons.camera_alt_rounded,
                                               size: 16,
                                               color: kInk,
                                             ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              TextButton(
+                                onPressed: p.isUploadingPhoto.value
+                                    ? null
+                                    : () => controller.changeProfileImage(),
+                                child: Text(
+                                  p.isUploadingPhoto.value
+                                      ? 'Uploading...'
+                                      : 'Change photo',
+                                  style: GoogleFonts.dmSans(
+                                    color: kNeon,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            TextButton(
-                              onPressed:
-                                  p.isUploadingPhoto.value
-                                      ? null
-                                      : () => controller.changeProfileImage(),
-                              child: Text(
-                                p.isUploadingPhoto.value
-                                    ? 'Uploading...'
-                                    : 'Change photo',
-                                style: GoogleFonts.dmSans(
-                                  color: kNeon,
-                                  fontWeight: FontWeight.w700,
-                                ),
                               ),
-                            ),
-                          ],
-                        );
-                      }),
+                            ],
+                          );
+                        },
+                      ),
                     ),
                     const SizedBox(height: 14),
                     _editField(
@@ -217,37 +217,41 @@ class ProfileSummaryView extends GetView<ProfileSummaryController> {
                       keyboardType: TextInputType.number,
                     ),
                     const SizedBox(height: 10),
-                    Obx(
-                      () => _dropdownField(
+                    ValueListenableBuilder<String>(
+                      valueListenable: selectedGender,
+                      builder: (_, value, __) => _dropdownField(
                         label: 'Gender',
-                        value: selectedGender.value,
+                        value: value,
                         items: genders,
                         onChanged: (v) => selectedGender.value = v,
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Obx(
-                      () => _dropdownField(
+                    ValueListenableBuilder<String>(
+                      valueListenable: selectedGoal,
+                      builder: (_, value, __) => _dropdownField(
                         label: 'Fitness Goal',
-                        value: selectedGoal.value,
+                        value: value,
                         items: goals,
                         onChanged: (v) => selectedGoal.value = v,
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Obx(
-                      () => _dropdownField(
+                    ValueListenableBuilder<String>(
+                      valueListenable: selectedActivity,
+                      builder: (_, value, __) => _dropdownField(
                         label: 'Activity Level',
-                        value: selectedActivity.value,
+                        value: value,
                         items: activities,
                         onChanged: (v) => selectedActivity.value = v,
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Obx(
-                      () => _dropdownField(
+                    ValueListenableBuilder<String>(
+                      valueListenable: selectedFitness,
+                      builder: (_, value, __) => _dropdownField(
                         label: 'Fitness Level',
-                        value: selectedFitness.value,
+                        value: value,
                         items: fitnessLevels,
                         onChanged: (v) => selectedFitness.value = v,
                       ),
@@ -256,7 +260,7 @@ class ProfileSummaryView extends GetView<ProfileSummaryController> {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: () async {
+                          onPressed: () async {
                           final saved = await controller.saveProfile(
                             fullName: nameCtrl.text,
                             selectedGender: selectedGender.value,
@@ -354,7 +358,8 @@ class ProfileSummaryView extends GetView<ProfileSummaryController> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(profileSummaryControllerProvider);
     return Scaffold(
       backgroundColor: kInk,
       extendBodyBehindAppBar: true,
@@ -373,9 +378,10 @@ class ProfileSummaryView extends GetView<ProfileSummaryController> {
                 children: [
                   const SizedBox(height: 18),
                   Expanded(
-                    child: GetBuilder<ProfileSummaryController>(
-                      builder: (c) {
-                        final p = c.profile;
+                    child: AnimatedBuilder(
+                      animation: controller,
+                      builder: (_, __) {
+                        final p = controller.profile;
                         return Column(
                           children: [
                             Stack(
@@ -425,10 +431,9 @@ class ProfileSummaryView extends GetView<ProfileSummaryController> {
                                   bottom: 0,
                                   right: 0,
                                   child: GestureDetector(
-                                    onTap:
-                                        p.isUploadingPhoto.value
-                                            ? null
-                                            : () => c.changeProfileImage(),
+                                    onTap: p.isUploadingPhoto.value
+                                      ? null
+                                      : () => controller.changeProfileImage(),
                                     child: Container(
                                       width: 34,
                                       height: 34,
@@ -563,7 +568,7 @@ class ProfileSummaryView extends GetView<ProfileSummaryController> {
                     children: [
                       Expanded(
                         child: GestureDetector(
-                          onTap: () => _openEditSheet(context),
+                          onTap: () => _openEditSheet(context, controller),
                           child: LiquidTile(
                             radius: 28,
                             padding: const EdgeInsets.symmetric(

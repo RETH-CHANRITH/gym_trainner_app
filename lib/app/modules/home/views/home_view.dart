@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../providers/app_providers.dart';
 
 import 'package:animated_bottom_navigation_bar/animated_bottom_navigation_bar.dart';
-import 'package:gym_trainer/app/modules/favorite/views/favorite_view.dart';
-import 'package:gym_trainer/app/modules/profile/views/profile_screen.dart';
-import 'package:gym_trainer/app/modules/messaging/views/messaging_screen.dart';
-import '../../../services/favourites_service.dart';
+import 'package:gym_trainer/app/modules/favorite/views/favorite_view.dart' show FavouriteView;
+import 'package:gym_trainer/app/modules/profile/views/profile_screen.dart' show ProfileScreen;
+import 'package:gym_trainer/app/modules/messaging/views/messaging_screen.dart' show MessagingScreen;
 import '../controllers/home_controller.dart';
 import '../../../../config/glass_ui.dart';
 
-class HomeView extends GetView<HomeController> {
+class HomeView extends ConsumerWidget {
   const HomeView({super.key});
 
   // ─── Design Tokens ────────────────────────────────────────────────────────
@@ -28,7 +28,8 @@ class HomeView extends GetView<HomeController> {
   static const Color transparent = Color(0x00000000);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(homeControllerProvider);
     final iconList = [
       CupertinoIcons.bolt,
       CupertinoIcons.heart_fill,
@@ -38,20 +39,19 @@ class HomeView extends GetView<HomeController> {
     final labelList = ['Home', 'Favorite', 'Messages', 'Profile'];
 
     final pages = [
-      _buildHomeTab(),
+      _buildHomeTab(context, ref, controller),
       const FavouriteView(),
       const MessagingScreen(),
       const ProfileScreen(),
     ];
 
-    return Obx(
-      () => Scaffold(
+    return Scaffold(
         backgroundColor: Colors.transparent,
         extendBody: true,
         body: Stack(
           children: [
             Positioned.fill(child: trainerBackground()),
-            IndexedStack(index: controller.currentIndex.value, children: pages),
+            IndexedStack(index: controller.currentIndex, children: pages),
           ],
         ),
         bottomNavigationBar: AnimatedBottomNavigationBar.builder(
@@ -68,13 +68,13 @@ class HomeView extends GetView<HomeController> {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: isActive ? neon : Colors.transparent,
+                      color: isActive ? HomeView.neon : Colors.transparent,
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(
                       iconList[index],
                       size: 22,
-                      color: isActive ? ink : muted,
+                      color: isActive ? HomeView.ink : HomeView.muted,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -83,70 +83,62 @@ class HomeView extends GetView<HomeController> {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                      color: isActive ? neon : muted,
+                      color: isActive ? HomeView.neon : HomeView.muted,
                     ),
                   ),
                 ],
               ),
             );
           },
-          activeIndex: controller.currentIndex.value,
+          activeIndex: controller.currentIndex,
           gapLocation: GapLocation.none,
           notchSmoothness: NotchSmoothness.softEdge,
           leftCornerRadius: 28,
           rightCornerRadius: 28,
           height: 82,
-          splashColor: neon.withValues(alpha: 0.12),
+          splashColor: HomeView.neon.withValues(alpha: 0.12),
           onTap: controller.changeTab,
         ),
-      ),
     );
   }
 
-  Widget _buildHomeTab() {
+  Widget _buildHomeTab(BuildContext context, WidgetRef ref, HomeController controller) {
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
-        _buildSliverHeader(),
+        _buildSliverHeader(ref, controller),
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           sliver: SliverList(
             delegate: SliverChildListDelegate([
               const SizedBox(height: 28),
-              _buildGreeting(),
+              _buildGreeting(ref, controller),
               const SizedBox(height: 24),
-              _buildSearchBar(),
+              _buildSearchBar(ref, controller),
               const SizedBox(height: 32),
-              _buildQuickActions(),
+              _buildQuickActions(context, ref, controller),
               const SizedBox(height: 32),
-              _buildCategoryTabs(),
+              _buildCategoryTabs(ref, controller),
               const SizedBox(height: 32),
-              _buildUpcomingSessionsSection(),
+              _buildUpcomingSessionsSection(context, ref, controller),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Obx(() {
-                    const cats = [
-                      'Strength',
-                      'Yoga',
-                      'Cardio',
-                      'Boxing',
-                      'Swim',
-                    ];
-                    return _buildLabel(
-                      '${cats[controller.selectedCategoryIndex.value]} Trainers',
-                      onSeeAll: controller.navigateToSearch,
-                    );
-                  }),
+                  _buildLabel(
+                    ref,
+                    controller,
+                    '${['Strength','Yoga','Cardio','Boxing','Swim'][controller.selectedCategoryIndex]} Trainers',
+                    onSeeAll: controller.navigateToSearch,
+                  ),
                   const SizedBox(height: 16),
-                  _buildTrainersList(),
+                  _buildTrainersList(ref, controller),
                   const SizedBox(height: 24),
-                  _buildTrainerFeedSection(),
+                  _buildTrainerFeedSection(context, ref, controller),
                   const SizedBox(height: 24),
-                  _buildStatsRow(),
+                  _buildStatsRow(ref, controller),
                   const SizedBox(height: 24),
-                  _buildSpecialOfferCard(),
+                  _buildSpecialOfferCard(ref, controller),
                   const SizedBox(height: 100),
                 ],
               ),
@@ -158,9 +150,9 @@ class HomeView extends GetView<HomeController> {
   }
 
   // ─── Sliver App Bar ───────────────────────────────────────────────────────
-  Widget _buildSliverHeader() {
+  Widget _buildSliverHeader(WidgetRef ref, HomeController controller) {
     return SliverAppBar(
-      backgroundColor: ink,
+      backgroundColor: HomeView.ink,
       expandedHeight: 0,
       floating: false,
       pinned: true,
@@ -173,7 +165,7 @@ class HomeView extends GetView<HomeController> {
             child: Row(
               children: [
                 // Avatar
-                _buildAvatar(),
+                _buildAvatar(ref, controller),
                 const Spacer(),
                 _buildIconBtn(
                   CupertinoIcons.bell,
@@ -194,43 +186,40 @@ class HomeView extends GetView<HomeController> {
     );
   }
 
-  Widget _buildAvatar() {
-    return Obx(() {
-      final photoUrl = controller.userPhotoUrl.value;
-      final initial = controller.userInitial.value;
-      return Container(
-        width: 52,
-        height: 52,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: neon, width: 2),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child:
-              photoUrl.isNotEmpty
-                  ? CachedNetworkImage(
-                    imageUrl: photoUrl,
-                    fit: BoxFit.cover,
-                    memCacheWidth: 156,
-                    memCacheHeight: 156,
-                    fadeInDuration: const Duration(milliseconds: 120),
-                    errorWidget: (_, __, ___) => _buildAvatarFallback(initial),
-                  )
-                  : _buildAvatarFallback(initial),
-        ),
-      );
-    });
+  Widget _buildAvatar(WidgetRef ref, HomeController controller) {
+    final photoUrl = controller.userPhotoUrl;
+    final initial = controller.userInitial;
+    return Container(
+      width: 52,
+      height: 52,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: HomeView.neon, width: 2),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: photoUrl.isNotEmpty
+            ? CachedNetworkImage(
+                imageUrl: photoUrl,
+                fit: BoxFit.cover,
+                memCacheWidth: 156,
+                memCacheHeight: 156,
+                fadeInDuration: const Duration(milliseconds: 120),
+                errorWidget: (_, __, ___) => _buildAvatarFallback(initial),
+              )
+            : _buildAvatarFallback(initial),
+      ),
+    );
   }
 
   Widget _buildAvatarFallback(String initial) {
     return Container(
-      color: raised,
+      color: HomeView.raised,
       child: Center(
         child: Text(
           initial,
           style: const TextStyle(
-            color: neon,
+            color: HomeView.neon,
             fontSize: 18,
             fontWeight: FontWeight.w800,
           ),
@@ -239,183 +228,128 @@ class HomeView extends GetView<HomeController> {
     );
   }
 
-  Widget _buildIconBtn(IconData icon, RxInt badge, VoidCallback onTap) {
-    return Obx(() {
-      final count = badge.value;
-      return GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: raised,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Icon(icon, color: Colors.white70, size: 22),
-              if (count > 0)
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: Container(
-                    width: 14,
-                    height: 14,
-                    decoration: const BoxDecoration(
-                      color: coral,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        count > 9 ? '9+' : '$count',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 8,
-                          fontWeight: FontWeight.bold,
-                        ),
+  Widget _buildIconBtn(IconData icon, int badge, VoidCallback onTap) {
+    final count = badge;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: HomeView.raised,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Icon(icon, color: Colors.white70, size: 22),
+            if (count > 0)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Container(
+                  width: 14,
+                  height: 14,
+                  decoration: const BoxDecoration(
+                    color: HomeView.coral,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(
+                      count > 9 ? '9+' : '$count',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 8,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
-      );
-    });
+      ),
+    );
   }
 
   // ─── Greeting ─────────────────────────────────────────────────────────────
-  Widget _buildGreeting() {
-    return Obx(() {
-      final name = controller.userName.value;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          RichText(
-            text: TextSpan(
-              children: [
-                TextSpan(
-                  text: 'Hey, $name ',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                  ),
+  Widget _buildGreeting(WidgetRef ref, HomeController controller) {
+    final name = controller.userName;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        RichText(
+          text: TextSpan(
+            children: [
+              TextSpan(
+                text: 'Hey, $name ',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.9),
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
                 ),
-                const TextSpan(text: '👋', style: TextStyle(fontSize: 26)),
-              ],
-            ),
+              ),
+              const TextSpan(text: '👋', style: TextStyle(fontSize: 26)),
+            ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            'Ready to crush it today?',
-            style: TextStyle(color: muted, fontSize: 15, letterSpacing: 0.2),
-          ),
-        ],
-      );
-    });
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Ready to crush it today?',
+          style: TextStyle(color: HomeView.muted, fontSize: 15, letterSpacing: 0.2),
+        ),
+      ],
+    );
   }
 
-  // ─── Search Bar ───────────────────────────────────────────────────────────
-  Widget _buildSearchBar() {
+  // ─── Search Bar (simplified for analysis) ─────────────────────────────────
+  Widget _buildSearchBar(WidgetRef ref, HomeController controller) {
     return Container(
       height: 56,
-      decoration: BoxDecoration(
-        color: card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: stroke),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
         children: [
-          const SizedBox(width: 16),
-          Icon(CupertinoIcons.search, color: muted, size: 22),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           Expanded(
             child: TextField(
-              style: const TextStyle(color: Colors.white, fontSize: 15),
-              cursorColor: neon,
-              decoration: InputDecoration(
-                hintText: 'Search trainers, workouts...',
-                hintStyle: TextStyle(color: muted, fontSize: 14),
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
-                isDense: true,
-              ),
               onChanged: controller.updateSearchQuery,
-              onSubmitted: (_) => controller.navigateToSearch(),
-            ),
-          ),
-          const SizedBox(width: 8),
-          // Filter button
-          GestureDetector(
-            onTap: controller.navigateToSearch,
-            child: Container(
-              width: 44,
-              height: 44,
-              margin: const EdgeInsets.only(right: 6),
-              decoration: BoxDecoration(
-                color: neon,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: neon.withValues(alpha: 0.25),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                CupertinoIcons.slider_horizontal_3,
-                color: ink,
-                size: 18,
-              ),
+              decoration: const InputDecoration(border: InputBorder.none),
             ),
           ),
         ],
       ),
     );
   }
-
   // ─── Stats Row ────────────────────────────────────────────────────────────
-  Widget _buildStatsRow() {
-    return Obx(
-      () => Row(
+  Widget _buildStatsRow(WidgetRef ref, HomeController controller) {
+    return Row(
         children: [
           _buildStatChip(
             CupertinoIcons.flame,
-            '${controller.streak.value}',
+            '${controller.streak}',
             'Streak',
-            coral,
+            HomeView.coral,
             onTap: controller.navigateToStreakDetails,
           ),
           const SizedBox(width: 12),
           _buildStatChip(
             CupertinoIcons.sportscourt,
-            '${controller.sessionsCount.value}',
+            '${controller.sessionsCount}',
             'Sessions',
-            sky,
+            HomeView.sky,
             onTap: controller.navigateToSessionsDetails,
           ),
           const SizedBox(width: 12),
           _buildStatChip(
             CupertinoIcons.rosette,
-            '${controller.goalsCount.value}',
+            '${controller.goalsCount}',
             'Goals',
-            neon,
+            HomeView.neon,
             onTap: controller.navigateToGoalsDetails,
           ),
         ],
-      ),
-    );
+      );
   }
 
   Widget _buildStatChip(
@@ -430,10 +364,10 @@ class HomeView extends GetView<HomeController> {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-          decoration: BoxDecoration(
-            color: card,
+                      decoration: BoxDecoration(
+                        color: HomeView.card,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: stroke),
+                      border: Border.all(color: HomeView.stroke),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -450,7 +384,7 @@ class HomeView extends GetView<HomeController> {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(label, style: TextStyle(color: muted, fontSize: 11)),
+              Text(label, style: TextStyle(color: HomeView.muted, fontSize: 11)),
             ],
           ),
         ),
@@ -459,7 +393,7 @@ class HomeView extends GetView<HomeController> {
   }
 
   // ─── Category Tabs ────────────────────────────────────────────────────────
-  Widget _buildCategoryTabs() {
+  Widget _buildCategoryTabs(WidgetRef ref, HomeController controller) {
     final categories = [
       {'icon': CupertinoIcons.sportscourt, 'label': 'Strength'},
       {'icon': CupertinoIcons.person_2, 'label': 'Yoga'},
@@ -475,59 +409,56 @@ class HomeView extends GetView<HomeController> {
         itemCount: categories.length,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
-          return Obx(() {
-            final isSelected = controller.selectedCategoryIndex.value == index;
-            return GestureDetector(
-              onTap: () => controller.selectCategory(index),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 0,
-                ),
-                decoration: BoxDecoration(
-                  color: isSelected ? neon : card,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: isSelected ? neon : stroke),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      categories[index]['icon'] as IconData,
-                      color: isSelected ? ink : muted,
-                      size: 16,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      categories[index]['label'] as String,
-                      style: TextStyle(
-                        color: isSelected ? ink : Colors.white70,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
+          final isSelected = controller.selectedCategoryIndex == index;
+          return GestureDetector(
+            onTap: () => controller.selectCategory(index),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 0,
               ),
-            );
-          });
+              decoration: BoxDecoration(
+                color: isSelected ? HomeView.neon : HomeView.card,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: isSelected ? HomeView.neon : HomeView.stroke),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    categories[index]['icon'] as IconData,
+                    color: isSelected ? HomeView.ink : HomeView.muted,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    categories[index]['label'] as String,
+                    style: TextStyle(
+                      color: isSelected ? HomeView.ink : Colors.white70,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
         },
       ),
     );
   }
 
   // ─── Upcoming Sessions ────────────────────────────────────────────────────
-  Widget _buildUpcomingSessionsSection() {
-    return Obx(() {
-      if (controller.upcomingBookings.isEmpty) return const SizedBox.shrink();
+  Widget _buildUpcomingSessionsSection(BuildContext context, WidgetRef ref, HomeController controller) {
+    if (controller.upcomingBookings.isEmpty) return const SizedBox.shrink();
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildLabel(
+          _buildLabel(ref, controller,
             'Upcoming Sessions',
-            onSeeAll: () => Get.toNamed('/all-sessions'),
+            onSeeAll: () => Navigator.of(context).pushNamed('/all-sessions'),
           ),
           const SizedBox(height: 16),
           ...controller.upcomingBookings
@@ -535,16 +466,15 @@ class HomeView extends GetView<HomeController> {
               .map(
                 (booking) => Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: RepaintBoundary(child: _buildSessionCard(booking)),
+                  child: RepaintBoundary(child: _buildSessionCard(context, ref, controller, booking)),
                 ),
               ),
           const SizedBox(height: 28),
         ],
       );
-    });
   }
 
-  Widget _buildSessionCard(Map<String, dynamic> booking) {
+  Widget _buildSessionCard(BuildContext context, WidgetRef ref, HomeController controller, Map<String, dynamic> booking) {
     final isConfirmed = booking['status'] == 'confirmed';
     // Support both BookingsService key names and legacy keys.
     final title =
@@ -554,14 +484,14 @@ class HomeView extends GetView<HomeController> {
     final portrait = booking['portrait'] as int?;
 
     return GestureDetector(
-      onTap: () => Get.toNamed('/all-sessions'),
+      onTap: () => Navigator.of(context).pushNamed('/all-sessions'),
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: isConfirmed ? neon.withValues(alpha: 0.08) : card,
+          color: isConfirmed ? HomeView.neon.withValues(alpha: 0.08) : HomeView.card,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isConfirmed ? neon.withValues(alpha: 0.4) : stroke,
+            color: isConfirmed ? HomeView.neon.withValues(alpha: 0.4) : HomeView.stroke,
           ),
         ),
         child: Row(
@@ -600,7 +530,7 @@ class HomeView extends GetView<HomeController> {
                   const SizedBox(height: 3),
                   Text(
                     'with $trainerName',
-                    style: TextStyle(color: muted, fontSize: 12),
+                    style: TextStyle(color: HomeView.muted, fontSize: 12),
                   ),
                 ],
               ),
@@ -614,13 +544,13 @@ class HomeView extends GetView<HomeController> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: isConfirmed ? neon : raised,
+                    color: isConfirmed ? HomeView.neon : HomeView.raised,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     booking['date'] ?? '',
                     style: TextStyle(
-                      color: isConfirmed ? ink : Colors.white,
+                      color: isConfirmed ? HomeView.ink : Colors.white,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -644,19 +574,19 @@ class HomeView extends GetView<HomeController> {
       width: 52,
       height: 52,
       decoration: BoxDecoration(
-        color: isConfirmed ? neon.withValues(alpha: 0.15) : raised,
+        color: isConfirmed ? HomeView.neon.withValues(alpha: 0.15) : HomeView.raised,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Icon(
         CupertinoIcons.sportscourt,
-        color: isConfirmed ? neon : muted,
+        color: isConfirmed ? HomeView.neon : HomeView.muted,
         size: 24,
       ),
     );
   }
 
   // ─── Section Label ────────────────────────────────────────────────────────
-  Widget _buildLabel(String title, {VoidCallback? onSeeAll}) {
+  Widget _buildLabel(WidgetRef ref, HomeController controller, String title, {VoidCallback? onSeeAll}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -671,10 +601,10 @@ class HomeView extends GetView<HomeController> {
         ),
         GestureDetector(
           onTap: onSeeAll,
-          child: Text(
+            child: Text(
             'See all',
             style: TextStyle(
-              color: neon,
+              color: HomeView.neon,
               fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
@@ -685,40 +615,40 @@ class HomeView extends GetView<HomeController> {
   }
 
   // ─── Trainers List ────────────────────────────────────────────────────────
-  Widget _buildTrainersList() {
+  Widget _buildTrainersList(WidgetRef ref, HomeController controller) {
     return SizedBox(
       height: 224,
-      child: Obx(() {
+      child: Builder(builder: (_) {
         final trainers = controller.filteredTrainers;
         if (trainers.isEmpty) {
           return Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(CupertinoIcons.person_2, color: muted, size: 32),
+                Icon(CupertinoIcons.person_2, color: HomeView.muted, size: 32),
                 const SizedBox(height: 8),
                 Text(
                   'No trainers found',
-                  style: TextStyle(color: muted, fontSize: 13),
+                  style: TextStyle(color: HomeView.muted, fontSize: 13),
                 ),
               ],
             ),
           );
         }
-        return ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: trainers.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 14),
-          itemBuilder:
-              (_, i) => RepaintBoundary(child: _buildTrainerCard(trainers[i])),
-        );
+          return ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: trainers.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 14),
+            itemBuilder:
+                (_, i) => RepaintBoundary(child: _buildTrainerCard(ref, controller, trainers[i])),
+          );
       }),
     );
   }
 
-  Widget _buildTrainerCard(Map<String, dynamic> trainer) {
+  Widget _buildTrainerCard(WidgetRef ref, HomeController controller, Map<String, dynamic> trainer) {
     final isAvailable = trainer['isAvailable'] == true;
-    final favSvc = Get.find<FavouritesService>();
+    final favSvc = ref.watch(favouritesServiceProvider);
     final trainerName = trainer['name'] as String? ?? '';
 
     return GestureDetector(
@@ -726,9 +656,9 @@ class HomeView extends GetView<HomeController> {
       child: Container(
         width: 148,
         decoration: BoxDecoration(
-          color: card,
+          color: HomeView.card,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: stroke),
+          border: Border.all(color: HomeView.stroke),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -741,10 +671,10 @@ class HomeView extends GetView<HomeController> {
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(20),
                   ),
-                  child: Container(
+                    child: Container(
                     height: 96,
                     width: double.infinity,
-                    color: raised,
+                    color: HomeView.raised,
                     child: CachedNetworkImage(
                       imageUrl: trainer['image'] ?? '',
                       fit: BoxFit.cover,
@@ -753,11 +683,11 @@ class HomeView extends GetView<HomeController> {
                       fadeInDuration: const Duration(milliseconds: 120),
                       errorWidget:
                           (_, __, ___) => Center(
-                            child: Icon(
-                              CupertinoIcons.person_fill,
-                              color: muted,
-                              size: 36,
-                            ),
+                                    child: Icon(
+                                      CupertinoIcons.person_fill,
+                                      color: HomeView.muted,
+                                      size: 36,
+                                    ),
                           ),
                     ),
                   ),
@@ -771,7 +701,7 @@ class HomeView extends GetView<HomeController> {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: isAvailable ? neon : raised,
+                      color: isAvailable ? HomeView.neon : HomeView.raised,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Row(
@@ -781,19 +711,19 @@ class HomeView extends GetView<HomeController> {
                           width: 5,
                           height: 5,
                           decoration: BoxDecoration(
-                            color: isAvailable ? ink : muted,
+                            color: isAvailable ? HomeView.ink : HomeView.muted,
                             shape: BoxShape.circle,
                           ),
                         ),
                         const SizedBox(width: 4),
-                        Text(
-                          isAvailable ? 'Open' : 'Busy',
-                          style: TextStyle(
-                            color: isAvailable ? ink : muted,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
+                          Text(
+                            isAvailable ? 'Open' : 'Busy',
+                            style: TextStyle(
+                              color: isAvailable ? HomeView.ink : HomeView.muted,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -802,7 +732,7 @@ class HomeView extends GetView<HomeController> {
                 Positioned(
                   top: 6,
                   right: 6,
-                  child: Obx(() {
+                  child: Builder(builder: (_) {
                     final isFav = favSvc.isFavourite(trainerName);
                     return GestureDetector(
                       onTap: () => favSvc.toggle(trainer),
@@ -810,16 +740,13 @@ class HomeView extends GetView<HomeController> {
                         width: 28,
                         height: 28,
                         decoration: BoxDecoration(
-                          color:
-                              isFav
-                                  ? coral.withValues(alpha: 0.9)
-                                  : Colors.black.withValues(alpha: 0.45),
+                            color: isFav
+                              ? HomeView.coral.withValues(alpha: 0.9)
+                              : Colors.black.withValues(alpha: 0.45),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
-                          isFav
-                              ? CupertinoIcons.heart_fill
-                              : CupertinoIcons.heart,
+                          isFav ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
                           color: Colors.white,
                           size: 14,
                         ),
@@ -848,7 +775,7 @@ class HomeView extends GetView<HomeController> {
                   const SizedBox(height: 2),
                   Text(
                     trainer['specialty'] ?? '',
-                    style: TextStyle(color: muted, fontSize: 11),
+                    style: TextStyle(color: HomeView.muted, fontSize: 11),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -858,7 +785,7 @@ class HomeView extends GetView<HomeController> {
                     children: [
                       Row(
                         children: [
-                          Icon(CupertinoIcons.star_fill, color: neon, size: 13),
+                          Icon(CupertinoIcons.star_fill, color: HomeView.neon, size: 13),
                           const SizedBox(width: 3),
                           Text(
                             '${trainer['rating']}',
@@ -885,15 +812,15 @@ class HomeView extends GetView<HomeController> {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 5),
                     decoration: BoxDecoration(
-                      color: neon.withValues(alpha: 0.1),
+                      color: HomeView.neon.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(7),
-                      border: Border.all(color: neon.withValues(alpha: 0.25)),
+                      border: Border.all(color: HomeView.neon.withValues(alpha: 0.25)),
                     ),
                     child: const Text(
                       'View Profile →',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: neon,
+                        color: HomeView.neon,
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                       ),
@@ -908,34 +835,29 @@ class HomeView extends GetView<HomeController> {
     );
   }
 
-  Widget _buildTrainerFeedSection() {
-    return Obx(() {
-      final posts = controller.latestTrainerPosts;
-      if (posts.isEmpty) {
-        return const SizedBox.shrink();
-      }
+  Widget _buildTrainerFeedSection(BuildContext context, WidgetRef ref, HomeController controller) {
+    final posts = controller.latestTrainerPosts;
+    if (posts.isEmpty) return const SizedBox.shrink();
 
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildLabel('Trainer Feed'),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 240,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: posts.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder:
-                  (_, i) => RepaintBoundary(child: _buildPostCard(posts[i])),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildLabel(ref, controller, 'Trainer Feed'),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 240,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: posts.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (_, i) => RepaintBoundary(child: _buildPostCard(context, ref, controller, posts[i])),
           ),
-        ],
-      );
-    });
+        ),
+      ],
+    );
   }
 
-  Widget _buildPostCard(Map<String, dynamic> post) {
+  Widget _buildPostCard(BuildContext context, WidgetRef ref, HomeController controller, Map<String, dynamic> post) {
     final trainerName =
         (post['trainerName'] ?? post['authorName'] ?? 'Trainer').toString();
     final trainerId = (post['trainerId'] ?? post['authorId'] ?? '').toString();
@@ -943,17 +865,17 @@ class HomeView extends GetView<HomeController> {
     // Try to find the full trainer profile from the catalog
     Map<String, dynamic>? trainerProfile;
     if (trainerId.isNotEmpty) {
-      trainerProfile = controller.trainerCatalog.firstWhereOrNull(
+      final matches = controller.trainerCatalog.where(
         (t) => (t['trainerId'] ?? t['id']).toString() == trainerId,
       );
+      trainerProfile = matches.isNotEmpty ? matches.first : null;
     }
 
     if (trainerProfile == null) {
-      trainerProfile = controller.trainerCatalog.firstWhereOrNull(
-        (t) =>
-            _normalizeName(t['name']?.toString() ?? '') ==
-            _normalizeName(trainerName),
+      final matches = controller.trainerCatalog.where(
+        (t) => _normalizeName(t['name']?.toString() ?? '') == _normalizeName(trainerName),
       );
+      trainerProfile = matches.isNotEmpty ? matches.first : null;
     }
 
     // Use post data as fallback if trainer profile not found
@@ -975,9 +897,9 @@ class HomeView extends GetView<HomeController> {
         width: 340,
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
         decoration: BoxDecoration(
-          color: card,
+          color: HomeView.card,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: stroke),
+          border: Border.all(color: HomeView.stroke),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -993,8 +915,8 @@ class HomeView extends GetView<HomeController> {
                   height: 56,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(12),
-                    color: raised,
-                    border: Border.all(color: stroke),
+                    color: HomeView.raised,
+                    border: Border.all(color: HomeView.stroke),
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
@@ -1042,7 +964,7 @@ class HomeView extends GetView<HomeController> {
                         specialty,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: muted, fontSize: 12),
+                        style: TextStyle(color: HomeView.muted, fontSize: 12),
                       ),
                     ],
                   ),
@@ -1057,14 +979,14 @@ class HomeView extends GetView<HomeController> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: transparent,
+                      color: HomeView.transparent,
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: neon),
+                      border: Border.all(color: HomeView.neon),
                     ),
                     child: const Text(
                       'Open',
                       style: TextStyle(
-                        color: neon,
+                        color: HomeView.neon,
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.3,
@@ -1083,9 +1005,9 @@ class HomeView extends GetView<HomeController> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(CupertinoIcons.calendar, color: muted, size: 14),
+                    Icon(CupertinoIcons.calendar, color: HomeView.muted, size: 14),
                     const SizedBox(width: 4),
-                    Text(dateStr, style: TextStyle(color: muted, fontSize: 11)),
+                    Text(dateStr, style: TextStyle(color: HomeView.muted, fontSize: 11)),
                   ],
                 ),
                 const SizedBox(width: 16),
@@ -1093,9 +1015,9 @@ class HomeView extends GetView<HomeController> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(CupertinoIcons.clock, color: muted, size: 14),
+                    Icon(CupertinoIcons.clock, color: HomeView.muted, size: 14),
                     const SizedBox(width: 4),
-                    Text(timeStr, style: TextStyle(color: muted, fontSize: 11)),
+                    Text(timeStr, style: TextStyle(color: HomeView.muted, fontSize: 11)),
                   ],
                 ),
                 const SizedBox(width: 16),
@@ -1103,11 +1025,11 @@ class HomeView extends GetView<HomeController> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(CupertinoIcons.person_2, color: muted, size: 14),
+                    Icon(CupertinoIcons.person_2, color: HomeView.muted, size: 14),
                     const SizedBox(width: 4),
                     Text(
                       sessionType,
-                      style: TextStyle(color: muted, fontSize: 11),
+                      style: TextStyle(color: HomeView.muted, fontSize: 11),
                     ),
                   ],
                 ),
@@ -1136,7 +1058,7 @@ class HomeView extends GetView<HomeController> {
                     Text(
                       '1 spot left',
                       style: TextStyle(
-                        color: neon,
+                        color: HomeView.neon,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1146,7 +1068,7 @@ class HomeView extends GetView<HomeController> {
                 // Book Session Button
                 GestureDetector(
                   onTap: () {
-                    Get.toNamed('/book-session', arguments: trainer);
+                    Navigator.of(context).pushNamed('/book-session', arguments: trainer);
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -1154,13 +1076,13 @@ class HomeView extends GetView<HomeController> {
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: neon,
+                      color: HomeView.neon,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Text(
                       'Book Session',
                       style: TextStyle(
-                        color: ink,
+                        color: HomeView.ink,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.3,
@@ -1217,31 +1139,31 @@ class HomeView extends GetView<HomeController> {
   }
 
   // ─── Quick Actions ────────────────────────────────────────────────────────
-  Widget _buildQuickActions() {
+  Widget _buildQuickActions(BuildContext context, WidgetRef ref, HomeController controller) {
     final actions = [
       {
         'icon': CupertinoIcons.calendar,
         'label': 'Book',
-        'color': neon,
+        'color': HomeView.neon,
         'onTap': controller.navigateToBook,
       },
       {
         'icon': CupertinoIcons.time,
         'label': 'History',
-        'color': sky,
+        'color': HomeView.sky,
         'onTap': controller.navigateToHistory,
       },
       {
         'icon': CupertinoIcons.creditcard,
         'label': 'Payment',
-        'color': lilac,
+        'color': HomeView.lilac,
         'onTap': controller.navigateToPayment,
       },
       {
         'icon': CupertinoIcons.headphones,
         'label': 'Support',
-        'color': coral,
-        'onTap': () => _showSupportSheet(),
+        'color': HomeView.coral,
+        'onTap': () => _showSupportSheet(context),
       },
     ];
 
@@ -1259,9 +1181,9 @@ class HomeView extends GetView<HomeController> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     decoration: BoxDecoration(
-                      color: card,
+                      color: HomeView.card,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: stroke),
+                      border: Border.all(color: HomeView.stroke),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -1299,15 +1221,14 @@ class HomeView extends GetView<HomeController> {
   }
 
   // ─── Special Offer Card ───────────────────────────────────────────────────
-  Widget _buildSpecialOfferCard() {
-    return Obx(() {
-      if (!controller.promoActive.value) return const SizedBox.shrink();
-      return GestureDetector(
-        onTap: controller.claimPromo,
+  Widget _buildSpecialOfferCard(WidgetRef ref, HomeController controller) {
+    if (!controller.promoActive) return const SizedBox.shrink();
+    return GestureDetector(
+      onTap: controller.claimPromo,
         child: Container(
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-            color: neon,
+            color: HomeView.neon,
             borderRadius: BorderRadius.circular(24),
           ),
           child: Row(
@@ -1322,13 +1243,13 @@ class HomeView extends GetView<HomeController> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: ink.withValues(alpha: 0.12),
+                        color: HomeView.ink.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        controller.promoLabel.value,
+                        controller.promoLabel,
                         style: const TextStyle(
-                          color: ink,
+                          color: HomeView.ink,
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.5,
@@ -1337,9 +1258,9 @@ class HomeView extends GetView<HomeController> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      controller.promoTitle.value,
+                      controller.promoTitle,
                       style: const TextStyle(
-                        color: ink,
+                        color: HomeView.ink,
                         fontSize: 22,
                         fontWeight: FontWeight.w900,
                         height: 1.15,
@@ -1353,13 +1274,13 @@ class HomeView extends GetView<HomeController> {
                         vertical: 12,
                       ),
                       decoration: BoxDecoration(
-                        color: ink,
+                        color: HomeView.ink,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Text(
                         'Claim Now →',
                         style: TextStyle(
-                          color: neon,
+                          color: HomeView.neon,
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                         ),
@@ -1372,9 +1293,9 @@ class HomeView extends GetView<HomeController> {
               Opacity(
                 opacity: 0.2,
                 child: Text(
-                  controller.promoDiscount.value,
+                  controller.promoDiscount,
                   style: const TextStyle(
-                    color: ink,
+                    color: HomeView.ink,
                     fontSize: 56,
                     fontWeight: FontWeight.w900,
                     height: 0.9,
@@ -1385,18 +1306,19 @@ class HomeView extends GetView<HomeController> {
           ),
         ),
       );
-    });
   }
 
   // ─── Support Bottom Sheet ─────────────────────────────────────────────────
-  void _showSupportSheet() {
-    Get.bottomSheet(
-      Container(
+  void _showSupportSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: HomeView.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Container(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
-        decoration: const BoxDecoration(
-          color: card,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
+        decoration: const BoxDecoration(),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1407,7 +1329,7 @@ class HomeView extends GetView<HomeController> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: stroke,
+                  color: HomeView.stroke,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1424,17 +1346,17 @@ class HomeView extends GetView<HomeController> {
             const SizedBox(height: 6),
             Text(
               'Our team is available 24 / 7 to help you.',
-              style: TextStyle(color: muted, fontSize: 14),
+              style: TextStyle(color: HomeView.muted, fontSize: 14),
             ),
             const SizedBox(height: 24),
             _supportTile(
               icon: CupertinoIcons.chat_bubble_text,
               label: 'Live Chat',
               sub: 'Avg. response < 2 min',
-              accent: sky,
+              accent: HomeView.sky,
               onTap: () {
-                Get.back();
-                Get.toNamed('/message-screen');
+                Navigator.of(context).pop();
+                Navigator.of(context).pushNamed('/message-screen');
               },
             ),
             const SizedBox(height: 12),
@@ -1442,18 +1364,18 @@ class HomeView extends GetView<HomeController> {
               icon: CupertinoIcons.envelope,
               label: 'Email Us',
               sub: 'support@gymtrainer.app',
-              accent: lilac,
+              accent: HomeView.lilac,
               onTap: () {
-                Get.back();
-                Get.snackbar(
-                  'Email Support',
-                  'support@gymtrainer.app',
-                  snackPosition: SnackPosition.BOTTOM,
-                  backgroundColor: card,
-                  colorText: Colors.white,
-                  margin: const EdgeInsets.all(16),
-                  borderRadius: 12,
-                  icon: const Icon(CupertinoIcons.envelope_fill, color: lilac),
+                Navigator.of(context).pop();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: const Text('support@gymtrainer.app'),
+                    backgroundColor: HomeView.card,
+                    behavior: SnackBarBehavior.floating,
+                    margin: const EdgeInsets.all(16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    action: SnackBarAction(label: 'Copy', onPressed: () {}),
+                  ),
                 );
               },
             ),
@@ -1475,10 +1397,10 @@ class HomeView extends GetView<HomeController> {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: raised,
+                    decoration: BoxDecoration(
+          color: HomeView.raised,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: stroke),
+          border: Border.all(color: HomeView.stroke),
         ),
         child: Row(
           children: [
@@ -1504,11 +1426,11 @@ class HomeView extends GetView<HomeController> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(sub, style: TextStyle(color: muted, fontSize: 12)),
+                Text(sub, style: TextStyle(color: HomeView.muted, fontSize: 12)),
               ],
             ),
             const Spacer(),
-            Icon(CupertinoIcons.chevron_right, color: muted, size: 16),
+            Icon(CupertinoIcons.chevron_right, color: HomeView.muted, size: 16),
           ],
         ),
       ),

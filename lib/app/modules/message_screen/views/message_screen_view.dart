@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../config/glass_ui.dart';
+import '../../../providers/app_providers.dart';
 
 const Color ink = Color(0xFF0A0A0F);
 const Color card = Color(0xFF17171F);
@@ -13,34 +14,35 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class MessagingScreen extends StatefulWidget {
+class MessagingScreen extends ConsumerStatefulWidget {
   const MessagingScreen({super.key});
   @override
-  State<MessagingScreen> createState() => _MessagingScreenState();
+  ConsumerState<MessagingScreen> createState() => _MessagingScreenState();
 }
 
-class _MessagingScreenState extends State<MessagingScreen> {
+class _MessagingScreenState extends ConsumerState<MessagingScreen> {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
-  bool _showExtras = false;
 
-  // Trainer info passed via Get.arguments
-  late final Map<String, dynamic> _trainer;
+  // Trainer info passed via Navigator arguments
+  Map<String, dynamic> _trainer = {
+    'name': 'Alex Carter',
+    'specialty': 'Strength Coach',
+    'portrait': 10,
+    'online': true,
+  };
 
   @override
   void initState() {
     super.initState();
-    final args = Get.arguments;
-    if (args is Map<String, dynamic>) {
-      _trainer = args;
-    } else {
-      _trainer = {
-        'name': 'Alex Carter',
-        'specialty': 'Strength Coach',
-        'portrait': 10,
-        'online': true,
-      };
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final args = ModalRoute.of(context)?.settings.arguments;
+      if (args is Map<String, dynamic>) {
+        setState(() {
+          _trainer = args;
+        });
+      }
+    });
   }
 
   final List<Map<String, dynamic>> _messages = [
@@ -79,25 +81,18 @@ class _MessagingScreenState extends State<MessagingScreen> {
   ];
 
   void _send() {
+    final controller = ref.read(messageScreenControllerProvider);
     final text = _controller.text.trim();
     if (text.isEmpty) return;
-    setState(() {
-      _messages.add({
-        'text': text,
-        'isMe': true,
-        'time': 'Now',
-        'status': 'sent',
-      });
-      _controller.clear();
-      _showExtras = false;
-    });
+    controller.sendMessage(text);
+    _controller.clear();
+    // scroll to bottom after frame
     Future.delayed(const Duration(milliseconds: 100), () {
-      if (_scroll.hasClients)
-        _scroll.animateTo(
-          _scroll.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
+      if (_scroll.hasClients) _scroll.animateTo(
+        _scroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
     });
   }
 
@@ -311,13 +306,14 @@ class _MessagingScreenState extends State<MessagingScreen> {
   }
 
   Widget _buildList() {
+    final controller = ref.watch(messageScreenControllerProvider);
     return ListView.builder(
       controller: _scroll,
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      itemCount: _messages.length,
+      itemCount: controller.messages.length,
       itemBuilder: (context, i) {
-        final msg = _messages[i];
+        final msg = controller.messages[i];
         final isMe = msg['isMe'] as bool;
         final showAvatar =
             !isMe && (i == 0 || (_messages[i - 1]['isMe'] as bool));
@@ -433,12 +429,13 @@ class _MessagingScreenState extends State<MessagingScreen> {
   }
 
   Widget _buildInputBar() {
+    final controller = ref.watch(messageScreenControllerProvider);
     return SafeArea(
       top: false,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (_showExtras)
+          if (controller.showExtras)
             Container(
               height: 44,
               margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -455,7 +452,7 @@ class _MessagingScreenState extends State<MessagingScreen> {
                           (q) => GestureDetector(
                             onTap: () {
                               _controller.text = q.substring(3);
-                              setState(() => _showExtras = false);
+                              ref.read(messageScreenControllerProvider).hideExtras();
                             },
                             child: Container(
                               margin: const EdgeInsets.only(right: 8),
@@ -493,24 +490,21 @@ class _MessagingScreenState extends State<MessagingScreen> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 GestureDetector(
-                  onTap: () => setState(() => _showExtras = !_showExtras),
+                  onTap: () => ref.read(messageScreenControllerProvider).toggleExtras(),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: _showExtras ? neon.withOpacity(0.15) : raised,
+                      color: controller.showExtras ? neon.withOpacity(0.15) : raised,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color:
-                            _showExtras
-                                ? neon.withOpacity(0.4)
-                                : Colors.transparent,
+                        color: controller.showExtras ? neon.withOpacity(0.4) : Colors.transparent,
                       ),
                     ),
                     child: Icon(
-                      _showExtras ? CupertinoIcons.xmark : CupertinoIcons.add,
-                      color: _showExtras ? neon : Colors.white70,
+                      controller.showExtras ? CupertinoIcons.xmark : CupertinoIcons.add,
+                      color: controller.showExtras ? neon : Colors.white70,
                       size: 22,
                     ),
                   ),

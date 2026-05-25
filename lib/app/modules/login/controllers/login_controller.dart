@@ -1,58 +1,59 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../routes/app_pages.dart';
 import '../../../services/user_role_service.dart';
 
-class LoginController extends GetxController {
+class LoginController extends ChangeNotifier {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
-  final isLoading = false.obs;
-  final isGoogleLoading = false.obs;
+  bool isLoading = false;
+  bool isGoogleLoading = false;
   int _wrongPasswordCount = 0;
 
   final _auth = FirebaseAuth.instance;
   final _googleSignIn = GoogleSignIn();
 
-  // Get UserRoleService lazily when needed, not at init time
-  UserRoleService get _roleService => Get.find<UserRoleService>();
+  final UserRoleService _roleService;
 
-  @override
-  void onInit() {
-    super.onInit();
+  // Accept UserRoleService via constructor (injected by providers)
+  LoginController(this._roleService) {
     // Pre-fill email if passed from sign-up screen
-    final args = Get.arguments;
+    final ctx = appNavigatorKey.currentContext;
+    final args = ctx != null ? ModalRoute.of(ctx)?.settings.arguments as Map<String, dynamic>? : null;
     if (args != null && args['email'] != null) {
       emailController.text = args['email'];
     }
   }
 
   Future<void> signInWithGoogle() async {
-    isGoogleLoading.value = true;
+    isGoogleLoading = true;
+    notifyListeners();
     try {
       final googleUser = await _googleSignIn.signIn();
       if (googleUser == null) {
-        Get.snackbar(
-          'Cancelled',
-          'Google sign-in was cancelled.',
-          snackPosition: SnackPosition.TOP,
-        );
+        showAppSnackBar(
+            'Cancelled',
+            'Google sign-in was cancelled.',
+            top: true,
+          );
         return;
       }
 
       final googleAuth = await googleUser.authentication;
 
       if (googleAuth.idToken == null || googleAuth.idToken!.isEmpty) {
-        Get.snackbar(
+        showAppSnackBar(
           'Google sign-in failed',
           'Missing Google ID token. This is usually a Firebase/Google config issue (Google provider not enabled, SHA fingerprints, or device Google Play Services).',
           backgroundColor: const Color(0xFFFF5C5C),
-          colorText: Colors.white,
-          snackPosition: SnackPosition.TOP,
+          textColor: Colors.white,
           duration: const Duration(seconds: 6),
+          top: true,
         );
         return;
       }
@@ -64,12 +65,12 @@ class LoginController extends GetxController {
 
       final result = await _auth.signInWithCredential(credential);
       if (result.user == null) {
-        Get.snackbar(
+        showAppSnackBar(
           'Sign-in failed',
           'Google authentication returned no user. Please try again.',
           backgroundColor: const Color(0xFFFF5C5C),
-          colorText: Colors.white,
-          snackPosition: SnackPosition.TOP,
+          textColor: Colors.white,
+          top: true,
         );
         return;
       }
@@ -90,12 +91,12 @@ class LoginController extends GetxController {
         message =
             'Invalid Google credential. Verify Firebase project config and SHA fingerprints.';
       }
-      Get.snackbar(
+      showAppSnackBar(
         'Error',
         '$message (code: ${e.code})',
         backgroundColor: const Color(0xFFFF5C5C),
-        colorText: Colors.white,
-        snackPosition: SnackPosition.TOP,
+        textColor: Colors.white,
+        top: true,
       );
     } on PlatformException catch (e) {
       final details = '${e.code}${e.message != null ? ': ${e.message}' : ''}';
@@ -114,27 +115,28 @@ class LoginController extends GetxController {
         _ => null,
       };
 
-      Get.snackbar(
+      showAppSnackBar(
         'Google Sign-In error',
         hint == null
             ? 'Platform error: $details'
             : 'Platform error: $details\n$hint',
         backgroundColor: const Color(0xFFFF5C5C),
-        colorText: Colors.white,
-        snackPosition: SnackPosition.TOP,
+        textColor: Colors.white,
         duration: const Duration(seconds: 7),
+        top: true,
       );
     } catch (e) {
-      Get.snackbar(
+      showAppSnackBar(
         'Error',
         'Google sign-in failed: $e',
         backgroundColor: const Color(0xFFFF5C5C),
-        colorText: Colors.white,
-        snackPosition: SnackPosition.TOP,
+        textColor: Colors.white,
         duration: const Duration(seconds: 4),
+        top: true,
       );
     } finally {
-      isGoogleLoading.value = false;
+      isGoogleLoading = false;
+      notifyListeners();
     }
   }
 
@@ -143,17 +145,18 @@ class LoginController extends GetxController {
     final password = passwordController.text.trim();
 
     if (email.isEmpty || password.isEmpty) {
-      Get.snackbar(
+      showAppSnackBar(
         'Error',
         'Please fill in all fields',
         backgroundColor: const Color(0xFFFF5C5C),
-        colorText: Colors.white,
-        snackPosition: SnackPosition.TOP,
+        textColor: Colors.white,
+        top: true,
       );
       return;
     }
 
-    isLoading.value = true;
+    isLoading = true;
+    notifyListeners();
     try {
       final result = await _auth.signInWithEmailAndPassword(
         email: email,
@@ -166,16 +169,16 @@ class LoginController extends GetxController {
 
       if (_wrongPasswordCount >= 3) {
         _wrongPasswordCount = 0;
-        Get.snackbar(
+        showAppSnackBar(
           'Too many failed attempts',
           'Redirecting you to create a new account...',
           backgroundColor: const Color(0xFFFF5C5C),
-          colorText: Colors.white,
-          snackPosition: SnackPosition.TOP,
+          textColor: Colors.white,
           duration: const Duration(seconds: 2),
+          top: true,
         );
         await Future.delayed(const Duration(seconds: 2));
-        Get.offAllNamed(Routes.SIGN_UP);
+        navigateToNamedAndRemoveAll(Routes.SIGN_UP);
         return;
       }
 
@@ -187,53 +190,54 @@ class LoginController extends GetxController {
       if (e.code == 'invalid-email') message = 'Invalid email address.';
 
       final remaining = 3 - _wrongPasswordCount;
-      Get.snackbar(
+      showAppSnackBar(
         'Error',
         '$message $remaining attempt(s) left.',
         backgroundColor: const Color(0xFFFF5C5C),
-        colorText: Colors.white,
-        snackPosition: SnackPosition.TOP,
+        textColor: Colors.white,
+        top: true,
       );
     } finally {
-      isLoading.value = false;
+      isLoading = false;
+      notifyListeners();
     }
   }
 
   Future<void> forgotPassword() async {
     final email = emailController.text.trim();
     if (email.isEmpty) {
-      Get.snackbar(
+      showAppSnackBar(
         'Error',
         'Enter your email first',
         backgroundColor: const Color(0xFFFF5C5C),
-        colorText: Colors.white,
-        snackPosition: SnackPosition.TOP,
+        textColor: Colors.white,
+        top: true,
       );
       return;
     }
     try {
       await _auth.sendPasswordResetEmail(email: email);
-      Get.snackbar(
+      showAppSnackBar(
         'Sent',
         'Password reset email sent',
         backgroundColor: const Color(0xFFCBFF47),
-        colorText: const Color(0xFF0A0A0F),
-        snackPosition: SnackPosition.TOP,
+        textColor: const Color(0xFF0A0A0F),
+        top: true,
       );
     } on FirebaseAuthException catch (e) {
-      Get.snackbar(
+      showAppSnackBar(
         'Error',
         e.message ?? 'Failed to send reset email',
         backgroundColor: const Color(0xFFFF5C5C),
-        colorText: Colors.white,
-        snackPosition: SnackPosition.TOP,
+        textColor: Colors.white,
+        top: true,
       );
     }
   }
 
   Future<void> _redirectByRole(User? user) async {
     if (user == null) {
-      Get.offAllNamed(Routes.HOME);
+      navigateToNamedAndRemoveAll(Routes.HOME);
       return;
     }
 
@@ -241,24 +245,24 @@ class LoginController extends GetxController {
       final role = await _roleService.ensureAndGetRole(user);
       switch (role) {
         case 'trainer':
-          Get.offAllNamed(Routes.TRAINER_DASHBOARD);
+          navigateToNamedAndRemoveAll(Routes.TRAINER_DASHBOARD);
           break;
         case 'admin':
-          Get.offAllNamed(Routes.ADMIN_DASHBOARD);
+          navigateToNamedAndRemoveAll(Routes.ADMIN_DASHBOARD);
           break;
         default:
-          Get.offAllNamed(Routes.HOME);
+          navigateToNamedAndRemoveAll(Routes.HOME);
       }
     } catch (_) {
-      Get.offAllNamed(Routes.HOME);
+      navigateToNamedAndRemoveAll(Routes.HOME);
     }
   }
 
   @override
-  void onClose() {
+  void dispose() {
     // Avoid disposing text controllers here because this page can be replaced
     // during transition animations, causing TextField to read a disposed
     // controller for one frame.
-    super.onClose();
+    super.dispose();
   }
 }

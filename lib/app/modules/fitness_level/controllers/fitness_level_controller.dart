@@ -1,8 +1,10 @@
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
 import '../../../services/user_profile_service.dart';
 
-class FitnessLevelController extends GetxController {
-  var selectedLevel = Rx<String?>(null);
+class FitnessLevelController extends ChangeNotifier {
+  final UserProfileService _profile;
+  String? selectedLevel;
 
   final levels = [
     {'id': 'beginner', 'label': 'Beginner', 'description': 'Just starting out'},
@@ -14,26 +16,29 @@ class FitnessLevelController extends GetxController {
     {'id': 'advanced', 'label': 'Advanced', 'description': 'Very experienced'},
   ];
 
+  FitnessLevelController(this._profile);
+
   void selectLevel(String level) {
-    selectedLevel.value = level;
+    selectedLevel = level;
+    notifyListeners();
   }
 
   void nextStep() {
-    if (selectedLevel.value != null) {
+    if (selectedLevel != null) {
       final label =
           levels.firstWhere(
-                (l) => l['id'] == selectedLevel.value,
-                orElse: () => {'label': selectedLevel.value!},
+                (l) => l['id'] == selectedLevel,
+                orElse: () => {'label': selectedLevel!},
               )['label']
               as String;
-      Get.find<UserProfileService>().fitnessLevel.value = label;
-      Get.toNamed('/notification-permission');
+      _profile.fitnessLevel.value = label;
+      navigateToNamed('/notification-permission');
     } else {
-      Get.snackbar('Error', 'Please select your fitness level');
+      showAppSnackBar('Error', 'Please select your fitness level');
     }
   }
 
   void goBack() {
-    Get.back();
+    navigateBack();
   }
 }

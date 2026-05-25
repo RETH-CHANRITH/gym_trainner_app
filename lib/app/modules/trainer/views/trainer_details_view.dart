@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:get/get.dart';
+// Using Navigator for view navigation instead of Get
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../providers/app_providers.dart';
 import '../../../../config/glass_ui.dart';
 import '../controllers/trainer_details_controller.dart';
-import '../../../services/favourites_service.dart';
 
 // ─── Design Tokens ─────────────────────────────────────────────────────────
 const Color ink = Color(0xFF0A0A0F);
@@ -17,11 +18,24 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class TrainerDetailsView extends GetView<TrainerDetailsController> {
+class TrainerDetailsView extends ConsumerWidget {
   const TrainerDetailsView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(trainerDetailsControllerProvider);
+    final name = controller.trainerName;
+    final spec = controller.specialty;
+    final rat = controller.rating;
+    final reviews = controller.reviewCount;
+    final description = controller.bio.trim().isNotEmpty
+        ? controller.bio.trim()
+        : '$name is a certified trainer with 10+ years of experience '
+            'helping clients achieve their fitness goals. Passionate about '
+            '${spec.isNotEmpty ? spec.toLowerCase() : 'fitness'}, nutrition, and holistic health.';
+    const int age = 29;
+    const double ht = 1.82;
+
     return Scaffold(
       backgroundColor: ink,
       body: Stack(
@@ -31,50 +45,35 @@ class TrainerDetailsView extends GetView<TrainerDetailsController> {
             bottom: false,
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
-              child: Obx(() {
-                final name = controller.trainerName.value;
-                final spec = controller.specialty.value;
-                final rat = controller.rating.value;
-                final reviews = controller.reviewCount.value;
-                final description =
-                    controller.bio.value.trim().isNotEmpty
-                        ? controller.bio.value.trim()
-                        : '$name is a certified trainer with 10+ years of experience '
-                            'helping clients achieve their fitness goals. Passionate about '
-                            '${spec.isNotEmpty ? spec.toLowerCase() : 'fitness'}, nutrition, and holistic health.';
-                const int age = 29;
-                const double ht = 1.82;
-
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHero(context, name, spec, rat, reviews),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 24),
-                          _buildStatsRow(age, ht, rat, reviews),
-                          const SizedBox(height: 24),
-                          _buildAbout(description),
-                          const SizedBox(height: 20),
-                          _buildCertifications(),
-                          const SizedBox(height: 20),
-                          _buildScheduleSection(),
-                          const SizedBox(height: 20),
-                          _buildRecentPostsSection(),
-                          const SizedBox(height: 24),
-                          _buildActions(context),
-                          const SizedBox(height: 100),
-                        ],
-                      ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHero(context, controller, name, spec, rat, reviews),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 24),
+                        _buildStatsRow(age, ht, rat, reviews),
+                        const SizedBox(height: 24),
+                        _buildAbout(description),
+                        const SizedBox(height: 20),
+                        _buildCertifications(controller),
+                        const SizedBox(height: 20),
+                        _buildScheduleSection(controller),
+                        const SizedBox(height: 20),
+                        _buildRecentPostsSection(controller),
+                        const SizedBox(height: 24),
+                        _buildActions(context, ref),
+                        const SizedBox(height: 100),
+                      ],
                     ),
-                  ],
-                );
-              }),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -85,15 +84,15 @@ class TrainerDetailsView extends GetView<TrainerDetailsController> {
   // ── Hero ──────────────────────────────────────────────────────────────────
   Widget _buildHero(
     BuildContext context,
+    TrainerDetailsController controller,
     String name,
     String specialty,
     double rating,
     int reviewCount,
   ) {
-    final heroUrl =
-        controller.imageUrl.value.isNotEmpty
-            ? controller.imageUrl.value
-            : 'https://randomuser.me/api/portraits/men/${controller.portrait.value}.jpg';
+    final heroUrl = controller.imageUrl.isNotEmpty
+        ? controller.imageUrl
+        : 'https://randomuser.me/api/portraits/men/${controller.portrait}.jpg';
 
     return Stack(
       children: [
@@ -145,42 +144,42 @@ class TrainerDetailsView extends GetView<TrainerDetailsController> {
             ),
           ),
         ),
-        // Favourite button
+        // Favourite button (uses Riverpod for favourites service)
         Positioned(
           top: 12,
           right: 16,
-          child: Obx(() {
-            final favSvc = Get.find<FavouritesService>();
-            final trainerMap = {
-              'name': controller.trainerName.value,
-              'specialty': controller.specialty.value,
-              'rating': controller.rating.value,
-              'price': controller.pricePerHour.value,
-              'sessions': controller.sessions.value,
-              'portrait': controller.portrait.value,
-              'available': controller.isAvailable.value,
-              'isAvailable': controller.isAvailable.value,
-              'image': controller.imageUrl.value,
-            };
-            final isFav = favSvc.isFavourite(controller.trainerName.value);
-            return GestureDetector(
-              onTap: () => favSvc.toggle(trainerMap),
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: ink.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: isFav ? coral : stroke),
+                    child: Consumer(builder: (context, ref, child) {
+              final favSvc = ref.watch(favouritesServiceProvider);
+              final trainerMap = {
+                'name': controller.trainerName,
+                'specialty': controller.specialty,
+                'rating': controller.rating,
+                'price': controller.pricePerHour,
+                'sessions': controller.sessions,
+                'portrait': controller.portrait,
+                'available': controller.isAvailable,
+                'isAvailable': controller.isAvailable,
+                'image': controller.imageUrl,
+              };
+              final isFav = favSvc.isFavourite(controller.trainerName);
+              return GestureDetector(
+                onTap: () => favSvc.toggle(trainerMap),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: ink.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: isFav ? coral : stroke),
+                  ),
+                  child: Icon(
+                    isFav ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
+                    color: isFav ? coral : Colors.white,
+                    size: 18,
+                  ),
                 ),
-                child: Icon(
-                  isFav ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
-                  color: isFav ? coral : Colors.white,
-                  size: 18,
-                ),
-              ),
-            );
-          }),
+              );
+            }),
         ),
         // Name block at bottom
         Positioned(
@@ -201,19 +200,19 @@ class TrainerDetailsView extends GetView<TrainerDetailsController> {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: controller.isAvailable.value ? neon : raised,
+                        color: controller.isAvailable ? neon : raised,
                         borderRadius: BorderRadius.circular(7),
                         border:
-                            controller.isAvailable.value
-                                ? null
-                                : Border.all(color: stroke),
+                            controller.isAvailable
+                              ? null
+                              : Border.all(color: stroke),
                       ),
                       child: Text(
-                        controller.isAvailable.value
+                        controller.isAvailable
                             ? 'Available'
                             : 'Unavailable',
                         style: TextStyle(
-                          color: controller.isAvailable.value ? ink : muted,
+                          color: controller.isAvailable ? ink : muted,
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
                         ),
@@ -365,7 +364,7 @@ class TrainerDetailsView extends GetView<TrainerDetailsController> {
   }
 
   // ── Certifications ────────────────────────────────────────────────────────
-  Widget _buildCertifications() {
+  Widget _buildCertifications(TrainerDetailsController controller) {
     final dynamicSpecializations = controller.specializations.toList();
     final dynamicLanguages = controller.languages.toList();
 
@@ -451,7 +450,7 @@ class TrainerDetailsView extends GetView<TrainerDetailsController> {
   }
 
   // ── Schedule ──────────────────────────────────────────────────────────────
-  Widget _buildScheduleSection() {
+  Widget _buildScheduleSection(TrainerDetailsController controller) {
     final dayOrder = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     final dynamicMap = controller.availability;
 
@@ -543,14 +542,13 @@ class TrainerDetailsView extends GetView<TrainerDetailsController> {
     );
   }
 
-  Widget _buildRecentPostsSection() {
-    return Obx(() {
-      final posts = controller.recentPosts;
-      if (posts.isEmpty) {
-        return const SizedBox.shrink();
-      }
+  Widget _buildRecentPostsSection(TrainerDetailsController controller) {
+    final posts = controller.recentPosts;
+    if (posts.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
-      return Column(
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
@@ -657,43 +655,43 @@ class TrainerDetailsView extends GetView<TrainerDetailsController> {
                 ),
               ),
             );
-          }),
+          }).toList(),
         ],
       );
-    });
   }
 
   // ── Actions ───────────────────────────────────────────────────────────────
-  Widget _buildActions(BuildContext context) {
+  Widget _buildActions(BuildContext context, WidgetRef ref) {
+    final controller = ref.read(trainerDetailsControllerProvider);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         // Book button
         GestureDetector(
-          onTap:
-              controller.isAvailable.value
-                  ? () => Get.toNamed(
-                    '/book-session',
-                    arguments: {
-                      'name': controller.trainerName.value,
-                      'specialty': controller.specialty.value,
-                      'portrait': controller.portrait.value,
-                      'price': controller.pricePerHour.value,
-                    },
-                  )
+            onTap:
+              controller.isAvailable
+                  ? () => Navigator.of(context).pushNamed(
+                      '/book-session',
+                      arguments: {
+                        'name': controller.trainerName,
+                        'specialty': controller.specialty,
+                        'portrait': controller.portrait,
+                        'price': controller.pricePerHour,
+                      },
+                    )
                   : null,
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 16),
             decoration: BoxDecoration(
-              color: controller.isAvailable.value ? neon : raised,
+              color: controller.isAvailable ? neon : raised,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Center(
               child: Text(
-                controller.isAvailable.value ? 'Book a Session' : 'Unavailable',
+                controller.isAvailable ? 'Book a Session' : 'Unavailable',
                 style: TextStyle(
-                  color: controller.isAvailable.value ? ink : muted,
+                  color: controller.isAvailable ? ink : muted,
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                 ),

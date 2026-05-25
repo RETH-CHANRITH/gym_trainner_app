@@ -1,16 +1,17 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../controllers/age_input_controller.dart';
+import '../../../providers/app_providers.dart';
 import '../../../../config/glass_ui.dart';
 
-class AgeInputView extends GetView<AgeInputController> {
+class AgeInputView extends ConsumerWidget {
   const AgeInputView({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(ageInputControllerProvider);
     return Scaffold(
       backgroundColor: kInk,
       extendBodyBehindAppBar: true,
@@ -53,14 +54,12 @@ class AgeInputView extends GetView<AgeInputController> {
                               (b) => const LinearGradient(
                                 colors: [Colors.white, kNeon],
                               ).createShader(b),
-                          child: Obx(
-                            () => Text(
-                              '${controller.age.value ?? 20}',
-                              style: const TextStyle(
-                                fontSize: 80,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
+                          child: Text(
+                            '${controller.age ?? 20}',
+                            style: const TextStyle(
+                              fontSize: 80,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
                             ),
                           ),
                         ),
@@ -83,14 +82,12 @@ class AgeInputView extends GetView<AgeInputController> {
                               enabledThumbRadius: 12,
                             ),
                           ),
-                          child: Obx(
-                            () => Slider(
-                              value: (controller.age.value ?? 20).toDouble(),
-                              min: 13,
-                              max: 100,
-                              divisions: 87,
-                              onChanged: (v) => controller.setAge(v.toInt()),
-                            ),
+                          child: Slider(
+                            value: (controller.age ?? 20).toDouble(),
+                            min: 13,
+                            max: 100,
+                            divisions: 87,
+                            onChanged: (v) => controller.setAge(v.toInt()),
                           ),
                         ),
                         const SizedBox(height: 24),

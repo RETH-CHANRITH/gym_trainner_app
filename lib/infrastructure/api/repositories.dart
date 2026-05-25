@@ -15,7 +15,7 @@ class UserRepository {
       );
 
       return ApiResponse.fromJson(
-        response as Map<String, dynamic>,
+        response,
         (json) => UserProfileDto.fromJson(json as Map<String, dynamic>),
       );
     } catch (e) {
@@ -34,7 +34,7 @@ class UserRepository {
       );
 
       return ApiResponse.fromJson(
-        response as Map<String, dynamic>,
+        response,
         (json) => UserProfileDto.fromJson(json as Map<String, dynamic>),
       );
     } catch (e) {
@@ -55,7 +55,7 @@ class UserRepository {
       );
 
       return ApiResponse.fromJson(
-        response as Map<String, dynamic>,
+        response,
         (json) => PaginatedResponse.fromJson(
           json as Map<String, dynamic>,
           (item) => UserProfileDto.fromJson(item as Map<String, dynamic>),
@@ -94,7 +94,7 @@ class TrainerRepository {
       );
 
       return ApiResponse.fromJson(
-        response as Map<String, dynamic>,
+        response,
         (json) => PaginatedResponse.fromJson(
           json as Map<String, dynamic>,
           (item) => TrainerDto.fromJson(item as Map<String, dynamic>),
@@ -116,7 +116,7 @@ class TrainerRepository {
       );
 
       return ApiResponse.fromJson(
-        response as Map<String, dynamic>,
+        response,
         (json) => TrainerApplicationDto.fromJson(json as Map<String, dynamic>),
       );
     } catch (e) {
@@ -134,7 +134,7 @@ class TrainerRepository {
       );
 
       return ApiResponse.fromJson(
-        response as Map<String, dynamic>,
+        response,
         (json) => TrainerAvailabilityDto.fromJson(json as Map<String, dynamic>),
       );
     } catch (e) {
@@ -160,7 +160,7 @@ class BookingRepository {
       );
 
       return ApiResponse.fromJson(
-        response as Map<String, dynamic>,
+        response,
         (json) => BookingDto.fromJson(json as Map<String, dynamic>),
       );
     } catch (e) {
@@ -181,7 +181,7 @@ class BookingRepository {
       );
 
       return ApiResponse.fromJson(
-        response as Map<String, dynamic>,
+        response,
         (json) => PaginatedResponse.fromJson(
           json as Map<String, dynamic>,
           (item) => BookingDto.fromJson(item as Map<String, dynamic>),
@@ -199,7 +199,7 @@ class BookingRepository {
         ApiConstants.bookingsCancel.replaceFirst('{id}', bookingId),
       );
 
-      return ApiResponse.fromJson(response as Map<String, dynamic>, null);
+      return ApiResponse.fromJson(response, null);
     } catch (e) {
       return ApiResponse(success: false, error: e.toString());
     }

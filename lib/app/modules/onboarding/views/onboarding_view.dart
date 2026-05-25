@@ -1,8 +1,9 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../controllers/onboarding_controller.dart';
+import '../../../providers/app_providers.dart';
 import '../../../../config/glass_ui.dart' show liquidBackground, GlowOrb, kNeon, kSky, kLilac, kPink, kInk, kMuted;
 
 // ── Local tokens ─────────────────────────────────────────────────────────────
@@ -55,11 +56,12 @@ final _pages = [
 ];
 
 // ── Root view ─────────────────────────────────────────────────────────────────
-class OnboardingView extends GetView<OnboardingController> {
+class OnboardingView extends ConsumerWidget {
   const OnboardingView({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(onboardingControllerProvider);
     return Scaffold(
       backgroundColor: _ink,
       body: Stack(
@@ -72,7 +74,7 @@ class OnboardingView extends GetView<OnboardingController> {
             controller: controller.pageController,
             itemCount: _pages.length,
             onPageChanged: controller.onPageChanged,
-            itemBuilder: (_, i) => _OnboardingPage(page: _pages[i], index: i),
+            itemBuilder: (_, i) => _OnboardingPage(page: _pages[i], index: i, ctrl: controller),
           ),
         ],
       ),
@@ -84,7 +86,8 @@ class OnboardingView extends GetView<OnboardingController> {
 class _OnboardingPage extends StatefulWidget {
   final _PageData page;
   final int index;
-  const _OnboardingPage({required this.page, required this.index});
+  final OnboardingController ctrl;
+  const _OnboardingPage({required this.page, required this.index, required this.ctrl});
 
   @override
   State<_OnboardingPage> createState() => _OnboardingPageState();
@@ -99,7 +102,7 @@ class _OnboardingPageState extends State<_OnboardingPage>
   late final Animation<double> _chip2;
   late final Animation<double> _shimmer;
 
-  OnboardingController get ctrl => Get.find<OnboardingController>();
+  OnboardingController get ctrl => widget.ctrl;
 
   @override
   void initState() {
@@ -109,6 +112,8 @@ class _OnboardingPageState extends State<_OnboardingPage>
       vsync: this,
       duration: const Duration(milliseconds: 2800),
     )..repeat(reverse: true);
+    // Rebuild this page when the controller notifies (page index changes)
+    widget.ctrl.addListener(_onCtrl);
 
     _chip1 = Tween<double>(
       begin: 0,
@@ -136,8 +141,11 @@ class _OnboardingPageState extends State<_OnboardingPage>
     _floatCtrl.dispose();
     _shimmerCtrl.dispose();
     _spinCtrl.dispose();
+    widget.ctrl.removeListener(_onCtrl);
     super.dispose();
   }
+
+  void _onCtrl() => setState(() {});
 
   @override
   Widget build(BuildContext context) {
@@ -332,8 +340,8 @@ class _OnboardingPageState extends State<_OnboardingPage>
                 const SizedBox(height: 24),
 
                 // Dot indicators + step counter row
-                Obx(() {
-                  final cur = ctrl.currentPage.value;
+                Builder(builder: (_) {
+                  final cur = ctrl.currentPage;
                   return Row(
                     children: [
                       // Dots
@@ -449,38 +457,36 @@ class _OnboardingPageState extends State<_OnboardingPage>
         ),
 
         // ── Skip link top-right ──────────────────────────────────────────
-        Positioned(
+                Positioned(
           top: 52,
           right: 24,
-          child: Obx(
-            () => ctrl.currentPage.value < _pages.length - 1
-                ? GestureDetector(
-                    onTap: ctrl.skip,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: Colors.white.withOpacity(0.15),
-                          width: 1,
-                        ),
-                      ),
-                      child: Text(
-                        'Skip',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: _muted,
-                        ),
+          child: ctrl.currentPage < _pages.length - 1
+              ? GestureDetector(
+                  onTap: ctrl.skip,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Colors.white.withOpacity(0.15),
+                        width: 1,
                       ),
                     ),
-                  )
-                : const SizedBox(),
-          ),
+                    child: Text(
+                      'Skip',
+                      style: GoogleFonts.dmSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: _muted,
+                      ),
+                    ),
+                  ),
+                )
+              : const SizedBox(),
         ),
       ],
     );

@@ -2,16 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
 
 import '../../../../config/glass_ui.dart';
 import '../controllers/trainer_dashboard_controller.dart';
+import '../../../providers/app_providers.dart';
 
-class TrainerDashboardView extends GetView<TrainerDashboardController> {
+class TrainerDashboardView extends ConsumerWidget {
   const TrainerDashboardView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final iconList = [
       CupertinoIcons.square_grid_2x2_fill,
       CupertinoIcons.checkmark_seal_fill,
@@ -28,6 +30,7 @@ class TrainerDashboardView extends GetView<TrainerDashboardController> {
       'Reviews',
       'Posts',
     ];
+    final controller = ref.watch(trainerDashboardControllerProvider);
     final pages = [
       _OverviewTab(controller: controller),
       _BookingsTab(controller: controller),
@@ -42,9 +45,10 @@ class TrainerDashboardView extends GetView<TrainerDashboardController> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Obx(
-          () => Text(
-            'Trainer ${labelList[controller.currentTabIndex.value]}',
+        title: AnimatedBuilder(
+          animation: controller,
+          builder: (context, _) => Text(
+            'Trainer ${labelList[controller.currentTabIndex]}',
             style: GoogleFonts.dmSans(
               color: Colors.white,
               fontWeight: FontWeight.w700,
@@ -62,22 +66,26 @@ class TrainerDashboardView extends GetView<TrainerDashboardController> {
       body: Stack(
         children: [
           Positioned.fill(child: trainerBackground()),
-          Obx(() {
-            if (controller.isLoading.value) {
-              return const Center(
-                child: CircularProgressIndicator(color: kNeon),
-              );
-            }
+          AnimatedBuilder(
+            animation: controller,
+            builder: (context, _) {
+              if (controller.isLoading) {
+                return const Center(
+                  child: CircularProgressIndicator(color: kNeon),
+                );
+              }
 
-            return IndexedStack(
-              index: controller.currentTabIndex.value,
-              children: pages,
-            );
-          }),
+              return IndexedStack(
+                index: controller.currentTabIndex,
+                children: pages,
+              );
+            },
+          ),
         ],
       ),
-      bottomNavigationBar: Obx(
-        () => SafeArea(
+      bottomNavigationBar: AnimatedBuilder(
+        animation: controller,
+        builder: (context, _) => SafeArea(
           top: false,
           child: Container(
             height: 84,
@@ -89,58 +97,50 @@ class TrainerDashboardView extends GetView<TrainerDashboardController> {
               border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
             ),
             child: Row(
-              children: iconList
-                  .asMap()
-                  .entries
-                  .map((entry) {
-                    final index = entry.key;
-                    final icon = entry.value;
-                    final isActive = controller.currentTabIndex.value == index;
-                    return Expanded(
-                      child: InkWell(
-                        onTap: () => controller.changeTab(index),
-                        borderRadius: BorderRadius.circular(14),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOut,
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  color: isActive ? kNeon : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(
-                                  icon,
-                                  size: 20,
-                                  color: isActive ? kInk : kMuted,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                labelList[index],
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.dmSans(
-                                  color: isActive ? kNeon : kMuted,
-                                  fontWeight:
-                                      isActive
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                  fontSize: 10,
-                                ),
-                              ),
-                            ],
+              children: List.generate(iconList.length, (index) {
+                final icon = iconList[index];
+                final isActive = controller.currentTabIndex == index;
+                return Expanded(
+                  child: InkWell(
+                    onTap: () => controller.changeTab(index),
+                    borderRadius: BorderRadius.circular(14),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOut,
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: isActive ? kNeon : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              icon,
+                              size: 20,
+                              color: isActive ? kInk : kMuted,
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 3),
+                          Text(
+                            labelList[index],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.dmSans(
+                              color: isActive ? kNeon : kMuted,
+                              fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
                       ),
-                    );
-                  })
-                  .toList(growable: false),
+                    ),
+                  ),
+                );
+              }),
             ),
           ),
         ),
@@ -167,8 +167,10 @@ class _OverviewTab extends StatelessWidget {
             accent: kNeon,
             child: Row(
               children: [
-                Obx(() {
-                  final photoUrl = controller.profilePhotoUrl.value;
+                  AnimatedBuilder(
+                    animation: controller,
+                    builder: (context, _) {
+                      final photoUrl = controller.profilePhotoUrl;
                   return Stack(
                     children: [
                       Container(
@@ -226,16 +228,18 @@ class _OverviewTab extends StatelessWidget {
                         ),
                       ),
                     ],
-                  );
-                }),
+                      );
+                    },
+                  ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Obx(
-                        () => Text(
-                          'Welcome, ${controller.displayName.value}',
+                      AnimatedBuilder(
+                        animation: controller,
+                        builder: (context, _) => Text(
+                          'Welcome, ${controller.displayName}',
                           style: GoogleFonts.dmSans(
                             color: Colors.white,
                             fontWeight: FontWeight.w700,
@@ -264,18 +268,18 @@ class _OverviewTab extends StatelessWidget {
           children: [
             Expanded(
               child: _MiniKpi(
-                title: 'Pending',
-                valueRx: controller.pendingBookingsCount,
-                color: kNeon,
-              ),
+                  title: 'Pending',
+                  value: controller.pendingBookingsCount,
+                  color: kNeon,
+                ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: _MiniKpi(
-                title: 'Today',
-                valueRx: controller.todaySessionsCount,
-                color: kSky,
-              ),
+                  title: 'Today',
+                  value: controller.todaySessionsCount,
+                  color: kSky,
+                ),
             ),
           ],
         ),
@@ -283,24 +287,25 @@ class _OverviewTab extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Obx(
-                () => _PlainKpi(
-                  title: 'Monthly Income',
-                  value:
-                      '\$${controller.monthlyIncome.value.toStringAsFixed(0)}',
-                  color: kLilac,
+              child: AnimatedBuilder(
+                  animation: controller,
+                  builder: (context, _) => _PlainKpi(
+                    title: 'Monthly Income',
+                    value: '\$${controller.monthlyIncome.toStringAsFixed(0)}',
+                    color: kLilac,
+                  ),
                 ),
-              ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Obx(
-                () => _PlainKpi(
-                  title: 'Rating',
-                  value: controller.avgRating.value.toStringAsFixed(1),
-                  color: kCoral,
+              child: AnimatedBuilder(
+                  animation: controller,
+                  builder: (context, _) => _PlainKpi(
+                    title: 'Rating',
+                    value: controller.avgRating.toStringAsFixed(1),
+                    color: kCoral,
+                  ),
                 ),
-              ),
             ),
           ],
         ),
@@ -308,8 +313,9 @@ class _OverviewTab extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Obx(
-                () => _PlainKpi(
+              child: AnimatedBuilder(
+                animation: controller,
+                builder: (_, __) => _PlainKpi(
                   title: 'Active Days',
                   value: controller.activeAvailabilityDays.toString(),
                   color: kSky,
@@ -318,8 +324,9 @@ class _OverviewTab extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Obx(
-                () => _PlainKpi(
+              child: AnimatedBuilder(
+                animation: controller,
+                builder: (_, __) => _PlainKpi(
                   title: 'Live Posts',
                   value: controller.activePostsCount.toString(),
                   color: kNeon,
@@ -375,7 +382,7 @@ class _OverviewTab extends StatelessWidget {
   }
 
   void _openEditProfileSheet(BuildContext context) {
-    Get.to(() => _TrainerProfileScreen(controller: controller));
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => _TrainerProfileScreen(controller: controller)));
   }
 }
 
@@ -386,47 +393,50 @@ class _BookingsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      final requests = controller.bookingRequests;
-      final upcoming = controller.confirmedUpcomingBookings;
-      if (requests.isEmpty && upcoming.isEmpty) {
-        return const Center(
-          child: Text(
-            'No booking activity yet',
-            style: TextStyle(color: Colors.white70),
-          ),
-        );
-      }
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, __) {
+        final requests = controller.bookingRequests;
+        final upcoming = controller.confirmedUpcomingBookings;
+        if (requests.isEmpty && upcoming.isEmpty) {
+          return const Center(
+            child: Text(
+              'No booking activity yet',
+              style: TextStyle(color: Colors.white70),
+            ),
+          );
+        }
 
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        children: [
-          _sectionHeading('Booking Requests', '${requests.length} waiting'),
-          const SizedBox(height: 8),
-          if (requests.isEmpty)
-            const _EmptyPanel(message: 'No pending client requests.')
-          else
-            ...requests.map(
-              (item) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _buildBookingCard(item),
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            _sectionHeading('Booking Requests', '${requests.length} waiting'),
+            const SizedBox(height: 8),
+            if (requests.isEmpty)
+              const _EmptyPanel(message: 'No pending client requests.')
+            else
+              ...requests.map(
+                (item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _buildBookingCard(item),
+                ),
               ),
-            ),
-          const SizedBox(height: 10),
-          _sectionHeading('Upcoming Schedule', '${upcoming.length} confirmed'),
-          const SizedBox(height: 8),
-          if (upcoming.isEmpty)
-            const _EmptyPanel(message: 'No confirmed sessions yet.')
-          else
-            ...upcoming.map(
-              (item) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _buildBookingCard(item),
+            const SizedBox(height: 10),
+            _sectionHeading('Upcoming Schedule', '${upcoming.length} confirmed'),
+            const SizedBox(height: 8),
+            if (upcoming.isEmpty)
+              const _EmptyPanel(message: 'No confirmed sessions yet.')
+            else
+              ...upcoming.map(
+                (item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _buildBookingCard(item),
+                ),
               ),
-            ),
-        ],
-      );
-    });
+          ],
+        );
+      },
+    );
   }
 
   Widget _buildBookingCard(Map<String, dynamic> item) {
@@ -506,9 +516,11 @@ class _AvailabilityTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      final _ = controller.availability.length;
-      return ListView(
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, __) {
+        final _ = controller.availability.length;
+        return ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
           LiquidTile(
@@ -584,7 +596,7 @@ class _AvailabilityTab extends StatelessWidget {
                         const Spacer(),
                         Switch(
                           value: enabled,
-                          activeThumbColor: kNeon,
+                          activeColor: kNeon,
                           onChanged:
                               (v) => controller.updateDayAvailability(
                                 day: day,
@@ -865,10 +877,11 @@ class _EarningsTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
-        Obx(
-          () => _PlainKpi(
+        AnimatedBuilder(
+          animation: controller,
+          builder: (context, _) => _PlainKpi(
             title: 'Monthly Income',
-            value: '\$${controller.monthlyIncome.value.toStringAsFixed(2)}',
+            value: '\$${controller.monthlyIncome.toStringAsFixed(2)}',
             color: kSky,
           ),
         ),
@@ -909,40 +922,42 @@ class _EarningsTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Obx(() {
-          final _ = controller.payouts.length;
-          final list = controller.payouts.toList(growable: false);
-          if (list.isEmpty) {
-            return const SizedBox.shrink();
-          }
-          return Column(
-            children:
-                list.take(8).map((item) {
-                  final status = (item['status'] ?? 'requested').toString();
-                  final amount = (item['amount'] ?? 0).toString();
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: LiquidTile(
-                      radius: 14,
-                      accent: kLilac,
-                      child: Row(
-                        children: [
-                          Text(
-                            '\$$amount',
-                            style: GoogleFonts.dmSans(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                            ),
+        AnimatedBuilder(
+          animation: controller,
+          builder: (_, __) {
+            final _ = controller.payouts.length;
+            final list = controller.payouts.toList(growable: false);
+            if (list.isEmpty) {
+              return const SizedBox.shrink();
+            }
+            return Column(
+              children: list.take(8).map((item) {
+                final status = (item['status'] ?? 'requested').toString();
+                final amount = (item['amount'] ?? 0).toString();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: LiquidTile(
+                    radius: 14,
+                    accent: kLilac,
+                    child: Row(
+                      children: [
+                        Text(
+                          '\$$amount',
+                          style: GoogleFonts.dmSans(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
                           ),
-                          const Spacer(),
-                          _StatusChip(status: status),
-                        ],
-                      ),
+                        ),
+                        const Spacer(),
+                        _StatusChip(status: status),
+                      ],
                     ),
-                  );
-                }).toList(),
-          );
-        }),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
       ],
     );
   }
@@ -955,15 +970,17 @@ class _ReviewsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      final _ = controller.reviews.length;
-      final list = controller.reviews.toList(growable: false);
-      return ListView(
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final _ = controller.reviews.length;
+        final list = controller.reviews.toList(growable: false);
+        return ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
           _PlainKpi(
             title: 'Average Rating',
-            value: controller.avgRating.value.toStringAsFixed(1),
+            value: controller.avgRating.toStringAsFixed(1),
             color: kCoral,
           ),
           const SizedBox(height: 12),
@@ -1038,7 +1055,7 @@ class _ReviewsTab extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       InkWell(
-                        onTap: () => _openReviewerProfile(item),
+                        onTap: () => _openReviewerProfile(context, item),
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
@@ -1136,9 +1153,9 @@ class _ReviewsTab extends StatelessWidget {
     return fallback;
   }
 
-  Future<void> _openReviewerProfile(Map<String, dynamic> review) async {
+  Future<void> _openReviewerProfile(BuildContext context, Map<String, dynamic> review) async {
     final data = await controller.loadReviewerProfile(review);
-    Get.to(() => _UserProfileInfoScreen(data: data));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _UserProfileInfoScreen(data: data)));
   }
 }
 
@@ -1149,9 +1166,11 @@ class _PostsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      final list = controller.recentPosts;
-      return ListView.separated(
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, __) {
+        final list = controller.recentPosts;
+        return ListView.separated(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         itemCount: list.isEmpty ? 2 : list.length + 1,
         separatorBuilder: (_, __) => const SizedBox(height: 12),
@@ -1332,15 +1351,16 @@ class _PostsTab extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 12),
-          Obx(
-            () => Row(
+          AnimatedBuilder(
+            animation: controller,
+            builder: (context, _) => Row(
               children: [
                 Expanded(
                   child: _SmallActionButton(
                     label: isActive ? 'Archive' : 'Activate',
                     color: isActive ? kSky : kNeon,
                     onTap:
-                        controller.isActionLoading.value
+                        controller.isActionLoading
                             ? null
                             : () => controller.togglePostVisibility(post),
                   ),
@@ -1351,7 +1371,7 @@ class _PostsTab extends StatelessWidget {
                     label: 'Delete',
                     color: kCoral,
                     onTap:
-                        controller.isActionLoading.value
+                        controller.isActionLoading
                             ? null
                             : () => controller.deletePost(post),
                   ),
@@ -1365,7 +1385,7 @@ class _PostsTab extends StatelessWidget {
   }
 
   void _openCreatePostSheet(BuildContext context) {
-    Get.to(() => _CreateTrainerPostScreen(controller: controller));
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => _CreateTrainerPostScreen(controller: controller)));
   }
 
   String _formatPostDate(dynamic raw) {
@@ -1438,7 +1458,7 @@ class _CreateTrainerPostScreenState extends State<_CreateTrainerPostScreen> {
     _tagsController = TextEditingController(
       text: controller.postTagsController.text,
     );
-    _selectedCategory = controller.selectedPostCategory.value;
+    _selectedCategory = controller.selectedPostCategory;
     _selectedDate = DateTime.now();
     _selectedTags.addAll(_parseCsv(controller.postTagsController.text));
 
@@ -1592,7 +1612,7 @@ class _CreateTrainerPostScreenState extends State<_CreateTrainerPostScreen> {
                   ),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
-                    initialValue: _selectedCategory,
+                    value: _selectedCategory,
                     dropdownColor: const Color(0xFF191923),
                     style: const TextStyle(color: Colors.white),
                     isExpanded: true,
@@ -1675,8 +1695,9 @@ class _CreateTrainerPostScreenState extends State<_CreateTrainerPostScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Obx(
-                    () => Container(
+                  AnimatedBuilder(
+                    animation: controller,
+                    builder: (_, __) => Container(
                       width: double.infinity,
                       height: 190,
                       decoration: BoxDecoration(
@@ -1684,75 +1705,61 @@ class _CreateTrainerPostScreenState extends State<_CreateTrainerPostScreen> {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: kSky.withValues(alpha: 0.35)),
                       ),
-                      child:
-                          controller.draftPostImageUrl.value.isNotEmpty
-                              ? ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: CachedNetworkImage(
-                                  imageUrl: controller.draftPostImageUrl.value,
-                                  fit: BoxFit.cover,
-                                  memCacheWidth: 1200,
-                                  memCacheHeight: 675,
-                                  fadeInDuration: const Duration(
-                                    milliseconds: 120,
-                                  ),
-                                  errorWidget:
-                                      (_, __, ___) => const Center(
-                                        child: Icon(
-                                          Icons.broken_image_rounded,
-                                          color: Colors.white70,
-                                        ),
-                                      ),
+                      child: controller.draftPostImageUrl.isNotEmpty
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: CachedNetworkImage(
+                                imageUrl: controller.draftPostImageUrl,
+                                fit: BoxFit.cover,
+                                memCacheWidth: 1200,
+                                memCacheHeight: 675,
+                                fadeInDuration: const Duration(
+                                  milliseconds: 120,
                                 ),
-                              )
-                              : Center(
-                                child: Text(
-                                  'No image selected yet.',
-                                  style: GoogleFonts.dmSans(
-                                    color: kMuted,
-                                    fontSize: 12,
+                                errorWidget: (_, __, ___) => const Center(
+                                  child: Icon(
+                                    Icons.broken_image_rounded,
+                                    color: Colors.white70,
                                   ),
                                 ),
                               ),
+                            )
+                          : Center(
+                              child: Text(
+                                'No image selected yet.',
+                                style: GoogleFonts.dmSans(
+                                  color: kMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Obx(
-                    () => Row(
+                  AnimatedBuilder(
+                    animation: controller,
+                    builder: (_, __) => Row(
                       children: [
                         Expanded(
                           child: _SmallActionButton(
-                            label:
-                                controller.isUploadingPostImage.value
-                                    ? 'Uploading...'
-                                    : 'Insert Image',
+                            label: controller.isUploadingPostImage ? 'Uploading...' : 'Insert Image',
                             color: kSky,
-                            onTap:
-                                controller.isUploadingPostImage.value
-                                    ? null
-                                    : () async {
-                                      controller.postTitleController.text =
-                                          _titleController.text;
-                                      controller.postCaptionController.text =
-                                          _captionController.text;
-                                      controller.postTagsController.text =
-                                          _composeTagsString();
-                                      await controller.pickAndUploadPostImage();
-                                    },
+                            onTap: controller.isUploadingPostImage
+                                ? null
+                                : () async {
+                                    controller.postTitleController.text = _titleController.text;
+                                    controller.postCaptionController.text = _captionController.text;
+                                    controller.postTagsController.text = _composeTagsString();
+                                    await controller.pickAndUploadPostImage();
+                                  },
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: _SmallActionButton(
-                            label:
-                                controller.isCreatingPost.value
-                                    ? 'Publishing...'
-                                    : 'Publish Post',
+                            label: controller.isCreatingPost ? 'Publishing...' : 'Publish Post',
                             color: kNeon,
-                            onTap:
-                                controller.isCreatingPost.value
-                                    ? null
-                                    : _submit,
+                            onTap: controller.isCreatingPost ? null : _submit,
                           ),
                         ),
                       ],
@@ -1826,7 +1833,7 @@ class _CreateTrainerPostScreenState extends State<_CreateTrainerPostScreen> {
 
   Future<void> _submit() async {
     if (!_validateBeforeSubmit()) {
-      Get.snackbar('Fix form', 'Please resolve highlighted fields first.');
+      showAppSnackBar('Fix form', 'Please resolve highlighted fields first.');
       return;
     }
 
@@ -1838,7 +1845,7 @@ class _CreateTrainerPostScreenState extends State<_CreateTrainerPostScreen> {
       selectedDate: _selectedDate,
     );
     if (!ok || !mounted) return;
-    Get.back();
+    Navigator.of(context).pop();
   }
 
   void _validateLive() {
@@ -2090,7 +2097,7 @@ class _TrainerProfileScreenState extends State<_TrainerProfileScreen> {
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
-        onTap: () => Get.back(),
+        onTap: () => Navigator.of(context).pop(),
         child: Container(
           width: 40,
           height: 40,
@@ -2116,9 +2123,11 @@ class _TrainerProfileScreenState extends State<_TrainerProfileScreen> {
         children: [
           Stack(
             children: [
-              Obx(() {
-                final photoUrl = controller.profilePhotoUrl.value;
-                return Container(
+              AnimatedBuilder(
+                animation: controller,
+                builder: (_, __) {
+                  final photoUrl = controller.profilePhotoUrl;
+                  return Container(
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(colors: [kNeon, kSky]),
@@ -2186,9 +2195,10 @@ class _TrainerProfileScreenState extends State<_TrainerProfileScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          Obx(
-            () => Text(
-              controller.displayName.value,
+          AnimatedBuilder(
+            animation: controller,
+            builder: (_, __) => Text(
+              controller.displayName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.dmSans(
@@ -2630,22 +2640,20 @@ class _EmptyPanel extends StatelessWidget {
 class _MiniKpi extends StatelessWidget {
   const _MiniKpi({
     required this.title,
-    required this.valueRx,
+    required this.value,
     required this.color,
   });
 
   final String title;
-  final RxInt valueRx;
+  final int value;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
-    return Obx(
-      () => _PlainKpi(
-        title: title,
-        value: valueRx.value.toString(),
-        color: color,
-      ),
+    return _PlainKpi(
+      title: title,
+      value: value.toString(),
+      color: color,
     );
   }
 }

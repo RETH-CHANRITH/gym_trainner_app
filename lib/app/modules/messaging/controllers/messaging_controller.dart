@@ -1,5 +1,5 @@
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
 
-class MessagingController extends GetxController {
+class MessagingController extends ChangeNotifier {
   // Add your messaging logic here
 }

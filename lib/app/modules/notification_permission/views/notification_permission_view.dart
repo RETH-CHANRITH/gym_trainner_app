@@ -1,18 +1,18 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../controllers/notification_permission_controller.dart';
+import '../../../providers/app_providers.dart';
 import '../../../../config/glass_ui.dart';
 
 // ─── Design Tokens (matching home_view) ────────────────────────────────────────
-class NotificationPermissionView
-    extends GetView<NotificationPermissionController> {
+class NotificationPermissionView extends ConsumerWidget {
   const NotificationPermissionView({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(notificationPermissionControllerProvider);
     return Scaffold(
       backgroundColor: kInk,
       extendBodyBehindAppBar: true,
@@ -78,61 +78,54 @@ class NotificationPermissionView
                           ),
                         ),
                         const SizedBox(height: 32),
-                        Obx(() {
-                          final enabled = controller.notificationEnabled.value;
-                          return GestureDetector(
-                            onTap:
-                                () => controller.toggleNotification(!enabled),
-                            child: LiquidTile(
-                              selected: enabled,
-                              accent: kSky,
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.notifications_active_rounded,
-                                    color: enabled ? kSky : kMuted,
-                                    size: 28,
-                                  ),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Enable Notifications',
-                                          style: GoogleFonts.dmSans(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w600,
-                                            color:
-                                                enabled ? kSky : Colors.white,
-                                          ),
+                        GestureDetector(
+                          onTap: () => controller.toggleNotification(!controller.notificationEnabled),
+                          child: LiquidTile(
+                            selected: controller.notificationEnabled,
+                            accent: kSky,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.notifications_active_rounded,
+                                  color: controller.notificationEnabled ? kSky : kMuted,
+                                  size: 28,
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Enable Notifications',
+                                        style: GoogleFonts.dmSans(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                          color: controller.notificationEnabled ? kSky : Colors.white,
                                         ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          'Get reminders and updates',
-                                          style: GoogleFonts.dmSans(
-                                            fontSize: 12,
-                                            color: kMuted,
-                                          ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        'Get reminders and updates',
+                                        style: GoogleFonts.dmSans(
+                                          fontSize: 12,
+                                          color: kMuted,
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
-                                  Switch(
-                                    value: enabled,
-                                    onChanged: controller.toggleNotification,
-                                    activeColor: kInk,
-                                    activeTrackColor: kSky,
-                                    inactiveThumbColor: kMuted,
-                                    inactiveTrackColor: Colors.white
-                                        .withOpacity(0.08),
-                                  ),
-                                ],
-                              ),
+                                ),
+                                Switch(
+                                  value: controller.notificationEnabled,
+                                  onChanged: controller.toggleNotification,
+                                  activeColor: kInk,
+                                  activeTrackColor: kSky,
+                                  inactiveThumbColor: kMuted,
+                                  inactiveTrackColor: Colors.white.withOpacity(0.08),
+                                ),
+                              ],
                             ),
-                          );
-                        }),
+                          ),
+                        ),
                         const SizedBox(height: 20),
                         Text(
                           'You can change this anytime in settings',

@@ -1,50 +1,48 @@
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
+// Get is no longer required here after snackbar migration.
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
 
-class TrainerAvailabilityController extends GetxController {
+class TrainerAvailabilityController extends ChangeNotifier {
   // Days of the week with their availability status and times
-  final Map<String, dynamic> availability =
-      {
-        'Mon': {'active': false.obs, 'startTime': '09:00', 'endTime': '17:00'},
-        'Tue': {'active': false.obs, 'startTime': '09:00', 'endTime': '17:00'},
-        'Wed': {'active': false.obs, 'startTime': '09:00', 'endTime': '17:00'},
-        'Thu': {'active': false.obs, 'startTime': '09:00', 'endTime': '17:00'},
-        'Fri': {'active': false.obs, 'startTime': '09:00', 'endTime': '17:00'},
-        'Sat': {'active': false.obs, 'startTime': '10:00', 'endTime': '16:00'},
-        'Sun': {'active': false.obs, 'startTime': '10:00', 'endTime': '16:00'},
-      }.obs;
+  final Map<String, Map<String, dynamic>> availability = {
+    'Mon': {'active': false, 'startTime': '09:00', 'endTime': '17:00'},
+    'Tue': {'active': false, 'startTime': '09:00', 'endTime': '17:00'},
+    'Wed': {'active': false, 'startTime': '09:00', 'endTime': '17:00'},
+    'Thu': {'active': false, 'startTime': '09:00', 'endTime': '17:00'},
+    'Fri': {'active': false, 'startTime': '09:00', 'endTime': '17:00'},
+    'Sat': {'active': false, 'startTime': '10:00', 'endTime': '16:00'},
+    'Sun': {'active': false, 'startTime': '10:00', 'endTime': '16:00'},
+  };
 
-  final activeCount = 0.obs;
+  int activeCount = 0;
 
-  @override
-  void onInit() {
-    super.onInit();
+  TrainerAvailabilityController() {
     _updateActiveCount();
   }
 
   void toggleDay(String day) {
-    availability[day]!['active'].toggle();
+    availability[day]!['active'] = !(availability[day]!['active'] as bool);
     _updateActiveCount();
+    notifyListeners();
   }
 
   void setStartTime(String day, String time) {
     availability[day]!['startTime'] = time;
+    notifyListeners();
   }
 
   void setEndTime(String day, String time) {
     availability[day]!['endTime'] = time;
+    notifyListeners();
   }
 
   void _updateActiveCount() {
-    activeCount.value =
-        availability.values.where((day) => day['active'].value == true).length;
+    activeCount =
+        availability.values.where((day) => day['active'] == true).length;
   }
 
   void saveAvailability() {
     // TODO: Implement saving to Firestore
-    Get.snackbar(
-      'Success',
-      'Availability saved! ${activeCount.value} days active.',
-      snackPosition: SnackPosition.BOTTOM,
-    );
+    showAppSnackBar('Success', 'Availability saved! $activeCount days active.');
   }
 }

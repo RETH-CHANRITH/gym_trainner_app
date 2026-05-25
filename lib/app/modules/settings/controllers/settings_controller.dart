@@ -1,6 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+// GetX removed for DI; use constructor injection
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -8,32 +10,29 @@ import '../../../routes/app_pages.dart';
 import '../../../services/user_profile_service.dart';
 import '../../../services/user_support_service.dart';
 
-class SettingsController extends GetxController {
-  var notificationsEnabled = true.obs;
-  var emailUpdatesEnabled = false.obs;
-  var biometricsEnabled = false.obs;
-  var isSavingProfile = false.obs;
-  var isSavingEmail = false.obs;
-  var isSavingPassword = false.obs;
-  var isSubmittingSupport = false.obs;
-  var isSubmittingDeletion = false.obs;
+class SettingsController extends ChangeNotifier {
+  bool notificationsEnabled = true;
+  bool emailUpdatesEnabled = false;
+  bool biometricsEnabled = false;
+  bool isSavingProfile = false;
+  bool isSavingEmail = false;
+  bool isSavingPassword = false;
+  bool isSubmittingSupport = false;
+  bool isSubmittingDeletion = false;
 
-  final UserProfileService profile = Get.find<UserProfileService>();
-  final UserSupportService support = Get.find<UserSupportService>();
+  final UserProfileService profile;
+  final UserSupportService support;
 
-  @override
-  void onInit() {
-    super.onInit();
+  SettingsController(this.profile, this.support) {
     _loadPreferences();
   }
 
   Future<void> _loadPreferences() async {
     final prefs = await SharedPreferences.getInstance();
-    notificationsEnabled.value =
-        prefs.getBool('settings.notifications') ?? true;
-    emailUpdatesEnabled.value =
-        prefs.getBool('settings.email_updates') ?? false;
-    biometricsEnabled.value = prefs.getBool('settings.biometrics') ?? false;
+    notificationsEnabled = prefs.getBool('settings.notifications') ?? true;
+    emailUpdatesEnabled = prefs.getBool('settings.email_updates') ?? false;
+    biometricsEnabled = prefs.getBool('settings.biometrics') ?? false;
+    notifyListeners();
   }
 
   Future<void> _savePreference(String key, bool value) async {
@@ -42,45 +41,40 @@ class SettingsController extends GetxController {
   }
 
   Future<void> toggleNotifications(bool val) async {
-    notificationsEnabled.value = val;
+    notificationsEnabled = val;
     await _savePreference('settings.notifications', val);
-    Get.snackbar(
+    showAppSnackBar(
       'Preferences',
       'Push notifications ${val ? 'enabled' : 'disabled'}.',
-      snackPosition: SnackPosition.BOTTOM,
       duration: const Duration(seconds: 1),
     );
+    notifyListeners();
   }
 
   Future<void> toggleEmailUpdates(bool val) async {
-    emailUpdatesEnabled.value = val;
+    emailUpdatesEnabled = val;
     await _savePreference('settings.email_updates', val);
-    Get.snackbar(
+    showAppSnackBar(
       'Preferences',
       'Email updates ${val ? 'enabled' : 'disabled'}.',
-      snackPosition: SnackPosition.BOTTOM,
       duration: const Duration(seconds: 1),
     );
+    notifyListeners();
   }
 
   Future<void> toggleBiometrics(bool val) async {
-    biometricsEnabled.value = val;
+    biometricsEnabled = val;
     await _savePreference('settings.biometrics', val);
-    Get.snackbar(
+    showAppSnackBar(
       'Preferences',
       'Biometric login ${val ? 'enabled' : 'disabled'}.',
-      snackPosition: SnackPosition.BOTTOM,
       duration: const Duration(seconds: 1),
     );
+    notifyListeners();
   }
 
   void openAppVersion() {
-    Get.snackbar(
-      'App Version',
-      'Gym Trainer v1.0.0',
-      snackPosition: SnackPosition.BOTTOM,
-      duration: const Duration(seconds: 2),
-    );
+    showAppSnackBar('App Version', 'Gym Trainer v1.0.0', duration: const Duration(seconds: 2));
   }
 
   Future<bool> saveAccountIdentity({
@@ -90,20 +84,21 @@ class SettingsController extends GetxController {
   }) async {
     final current = FirebaseAuth.instance.currentUser;
     if (current == null) {
-      Get.snackbar('Not logged in', 'Please log in and try again.');
+      showAppSnackBar('Not logged in', 'Please log in and try again.');
       return false;
     }
 
     final trimmedName = fullName.trim();
     final trimmedEmail = email.trim();
 
-    if (trimmedName.isEmpty || !GetUtils.isEmail(trimmedEmail)) {
-      Get.snackbar('Invalid input', 'Please enter valid name and email.');
+    final emailValid = RegExp(r"^[\w\.-]+@([\w-]+\.)+[\w-]{2,4}").hasMatch(trimmedEmail);
+    if (trimmedName.isEmpty || !emailValid) {
+      showAppSnackBar('Invalid input', 'Please enter valid name and email.');
       return false;
     }
 
-    isSavingProfile.value = true;
-    isSavingEmail.value = true;
+    isSavingProfile = true;
+    isSavingEmail = true;
     try {
       final currentName = current.displayName?.trim() ?? '';
       final currentEmail = current.email?.trim() ?? '';
@@ -117,20 +112,12 @@ class SettingsController extends GetxController {
         final providers = current.providerData.map((p) => p.providerId).toSet();
         final hasPasswordProvider = providers.contains('password');
         if (!hasPasswordProvider) {
-          Get.snackbar(
-            'Google account',
-            'Gmail for Google Sign-In accounts must be changed in your Google account settings.',
-            snackPosition: SnackPosition.TOP,
-          );
+          showAppSnackBar('Google account', 'Gmail for Google Sign-In accounts must be changed in your Google account settings.', top: true);
           return false;
         }
 
         if (currentPassword.trim().isEmpty) {
-          Get.snackbar(
-            'Password required',
-            'Enter your current password to change Gmail instantly.',
-            snackPosition: SnackPosition.TOP,
-          );
+          showAppSnackBar('Password required', 'Enter your current password to change Gmail instantly.', top: true);
           return false;
         }
 
@@ -141,9 +128,9 @@ class SettingsController extends GetxController {
         await current.reauthenticateWithCredential(credential);
         await current.updateEmail(trimmedEmail);
         profile.email.value = trimmedEmail;
-        Get.snackbar('Saved', 'Gmail changed successfully.');
+        showAppSnackBar('Saved', 'Gmail changed successfully.');
       } else {
-        Get.snackbar('Saved', 'Profile updated successfully.');
+        showAppSnackBar('Saved', 'Profile updated successfully.');
       }
       return true;
     } on FirebaseAuthException catch (e) {
@@ -155,11 +142,12 @@ class SettingsController extends GetxController {
       } else if (e.code == 'invalid-email') {
         message = 'Please enter a valid email address.';
       }
-      Get.snackbar('Update failed', message, snackPosition: SnackPosition.TOP);
+      showAppSnackBar('Update failed', message, top: true);
       return false;
     } finally {
-      isSavingProfile.value = false;
-      isSavingEmail.value = false;
+      isSavingProfile = false;
+      isSavingEmail = false;
+      notifyListeners();
     }
   }
 
@@ -176,7 +164,7 @@ class SettingsController extends GetxController {
     final email = user?.email?.trim() ?? '';
 
     if (user == null) {
-      Get.snackbar('Not logged in', 'Please login and try again.');
+      showAppSnackBar('Not logged in', 'Please login and try again.');
       return false;
     }
 
@@ -186,44 +174,38 @@ class SettingsController extends GetxController {
         providers.contains('google.com') && !hasPasswordProvider;
 
     if (isGoogleOnly) {
-      Get.snackbar(
+      showAppSnackBar(
         'Google account',
         'This account uses Google Sign-In. Change your password from Google account settings.',
-        snackPosition: SnackPosition.TOP,
+        top: true,
         duration: const Duration(seconds: 4),
       );
       return false;
     }
 
     if (email.isEmpty) {
-      Get.snackbar('No email', 'No email is linked to this account.');
+      showAppSnackBar('No email', 'No email is linked to this account.');
       return false;
     }
 
     if (currentPassword.trim().isEmpty ||
         newPassword.trim().isEmpty ||
         confirmPassword.trim().isEmpty) {
-      Get.snackbar('Invalid input', 'Please fill all password fields.');
+      showAppSnackBar('Invalid input', 'Please fill all password fields.');
       return false;
     }
 
     if (newPassword.trim().length < 6) {
-      Get.snackbar(
-        'Weak password',
-        'New password must be at least 6 characters.',
-      );
+      showAppSnackBar('Weak password', 'New password must be at least 6 characters.');
       return false;
     }
 
     if (newPassword.trim() != confirmPassword.trim()) {
-      Get.snackbar(
-        'Mismatch',
-        'New password and confirm password do not match.',
-      );
+      showAppSnackBar('Mismatch', 'New password and confirm password do not match.');
       return false;
     }
 
-    isSavingPassword.value = true;
+    isSavingPassword = true;
     try {
       final credential = EmailAuthProvider.credential(
         email: email,
@@ -231,7 +213,7 @@ class SettingsController extends GetxController {
       );
       await user.reauthenticateWithCredential(credential);
       await user.updatePassword(newPassword.trim());
-      Get.snackbar('Success', 'Password changed successfully.');
+      showAppSnackBar('Success', 'Password changed successfully.');
       return true;
     } on FirebaseAuthException catch (e) {
       String message = e.message ?? 'Could not change password.';
@@ -242,25 +224,21 @@ class SettingsController extends GetxController {
       } else if (e.code == 'requires-recent-login') {
         message = 'Please login again and then change password.';
       }
-      Get.snackbar('Failed', message, snackPosition: SnackPosition.TOP);
+      showAppSnackBar('Failed', message, top: true);
       return false;
     } finally {
-      isSavingPassword.value = false;
+      isSavingPassword = false;
+      notifyListeners();
     }
   }
 
   Future<void> changePassword() async {
     // UI handled in Settings view bottom sheet; keep this for backward compatibility.
-    Get.snackbar(
-      'Open Change Password',
-      'Use the Change Password form to update instantly.',
-      snackPosition: SnackPosition.BOTTOM,
-      duration: const Duration(seconds: 2),
-    );
+    showAppSnackBar('Open Change Password', 'Use the Change Password form to update instantly.', duration: const Duration(seconds: 2));
   }
 
   void openPaymentMethods() {
-    Get.toNamed(Routes.WALLET);
+    navigateToNamed(Routes.WALLET);
   }
 
   Future<void> openPrivacyPolicy() async {
@@ -279,13 +257,14 @@ class SettingsController extends GetxController {
     final uri = Uri.parse(rawUrl);
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok) {
-      Get.snackbar('Error', 'Could not open link.');
+      showAppSnackBar('Error', 'Could not open link.');
     }
   }
 
   Future<void> logout() async {
-    final confirmed = await Get.dialog<bool>(
-      AlertDialog(
+    final confirmed = await showDialog<bool>(
+      context: appNavigatorKey.currentContext!,
+      builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF1A0330),
         title: const Text('Log Out', style: TextStyle(color: Colors.white)),
         content: const Text(
@@ -294,14 +273,14 @@ class SettingsController extends GetxController {
         ),
         actions: [
           TextButton(
-            onPressed: () => Get.back(result: false),
+            onPressed: () => Navigator.of(context).pop(false),
             child: const Text(
               'Cancel',
               style: TextStyle(color: Color(0xFF8484A0)),
             ),
           ),
           TextButton(
-            onPressed: () => Get.back(result: true),
+            onPressed: () => Navigator.of(context).pop(true),
             child: const Text(
               'Log Out',
               style: TextStyle(color: Color(0xFFFF4F4F)),
@@ -311,16 +290,17 @@ class SettingsController extends GetxController {
       ),
     );
     if (confirmed != true) return;
-    await FirebaseAuth.instance.signOut();
-    Get.offAllNamed('/login');
+      await FirebaseAuth.instance.signOut();
+    navigateToNamedAndRemoveAll('/login');
   }
 
   Future<void> openSupportCenter() async {
     final subjectCtrl = TextEditingController();
     final messageCtrl = TextEditingController();
 
-    final submitted = await Get.dialog<bool>(
-      AlertDialog(
+    final submitted = await showDialog<bool>(
+      context: appNavigatorKey.currentContext!,
+      builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF1A0330),
         title: const Text(
           'Contact Support',
@@ -351,14 +331,14 @@ class SettingsController extends GetxController {
         ),
         actions: [
           TextButton(
-            onPressed: () => Get.back(result: false),
+            onPressed: () => Navigator.of(context).pop(false),
             child: const Text(
               'Cancel',
               style: TextStyle(color: Color(0xFF8484A0)),
             ),
           ),
           TextButton(
-            onPressed: () => Get.back(result: true),
+            onPressed: () => Navigator.of(context).pop(true),
             child: const Text(
               'Submit',
               style: TextStyle(color: Color(0xFFCBFF47)),
@@ -370,7 +350,7 @@ class SettingsController extends GetxController {
 
     if (submitted != true) return;
 
-    isSubmittingSupport.value = true;
+    isSubmittingSupport = true;
     try {
       final ok = await support.createSupportTicket(
         subject: subjectCtrl.text,
@@ -378,22 +358,20 @@ class SettingsController extends GetxController {
         category: 'in_app_support',
       );
       if (ok) {
-        Get.snackbar(
-          'Ticket submitted',
-          'Our support team will respond as soon as possible.',
-          snackPosition: SnackPosition.BOTTOM,
-        );
+        showAppSnackBar('Ticket submitted', 'Our support team will respond as soon as possible.');
       }
     } finally {
-      isSubmittingSupport.value = false;
+      isSubmittingSupport = false;
+      notifyListeners();
     }
   }
 
   Future<void> deleteAccount() async {
     final reasonCtrl = TextEditingController();
 
-    final confirmed = await Get.dialog<bool>(
-      AlertDialog(
+    final confirmed = await showDialog<bool>(
+      context: appNavigatorKey.currentContext!,
+      builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF1A0330),
         title: const Text(
           'Delete Account',
@@ -421,14 +399,14 @@ class SettingsController extends GetxController {
         ),
         actions: [
           TextButton(
-            onPressed: () => Get.back(result: false),
+            onPressed: () => Navigator.of(context).pop(false),
             child: const Text(
               'Cancel',
               style: TextStyle(color: Color(0xFF8484A0)),
             ),
           ),
           TextButton(
-            onPressed: () => Get.back(result: true),
+            onPressed: () => Navigator.of(context).pop(true),
             child: const Text(
               'Submit Request',
               style: TextStyle(color: Color(0xFFFF4F4F)),
@@ -440,21 +418,23 @@ class SettingsController extends GetxController {
 
     if (confirmed != true) return;
 
-    isSubmittingDeletion.value = true;
+    isSubmittingDeletion = true;
     try {
       final ok = await support.requestAccountDeletion(reason: reasonCtrl.text);
       if (!ok) return;
 
-      Get.snackbar(
-        'Request submitted',
-        'Your account deletion request has been recorded.',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      showAppSnackBar('Request submitted', 'Your account deletion request has been recorded.');
 
       await FirebaseAuth.instance.signOut();
-      Get.offAllNamed(Routes.LOGIN);
+      navigateToNamedAndRemoveAll(Routes.LOGIN);
     } finally {
-      isSubmittingDeletion.value = false;
+      isSubmittingDeletion = false;
+      notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
   }
 }

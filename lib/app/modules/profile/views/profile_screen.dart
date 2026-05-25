@@ -2,7 +2,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
+// Using Navigator for navigation instead of Get in views
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../providers/app_providers.dart';
 import '../../../../config/glass_ui.dart';
 import '../../../services/user_profile_service.dart';
 
@@ -17,21 +19,15 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class ProfileScreen extends StatefulWidget {
+class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
-  late final UserProfileService _profile;
-
-  @override
-  void initState() {
-    super.initState();
-    _profile = Get.find<UserProfileService>();
-  }
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  UserProfileService get _profile => ref.watch(userProfileServiceProvider);
 
   void _softTap() => HapticFeedback.selectionClick();
 
@@ -102,16 +98,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _softTap();
     switch (label) {
       case 'Edit Profile':
-        Get.toNamed('/profile-summary');
+        Navigator.of(context).pushNamed('/profile-summary');
         return;
       case 'Subscription':
-        Get.toNamed('/wallet');
+        Navigator.of(context).pushNamed('/wallet');
         return;
       case 'Notifications':
-        Get.toNamed('/notifications');
+        Navigator.of(context).pushNamed('/notifications');
         return;
       case 'Privacy & Security':
-        Get.toNamed('/settings');
+        Navigator.of(context).pushNamed('/settings');
         return;
       case 'Help & Support':
         await _showInfoSheet(
@@ -132,13 +128,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _softTap();
     switch (type) {
       case 'sessions':
-        Get.toNamed('/my-bookings');
+        Navigator.of(context).pushNamed('/my-bookings');
         break;
       case 'trainers':
-        Get.toNamed('/favorite');
+        Navigator.of(context).pushNamed('/favorite');
         break;
       case 'workout':
-        Get.toNamed('/all-sessions');
+        Navigator.of(context).pushNamed('/all-sessions');
         break;
     }
   }
@@ -226,7 +222,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
-          _iconButton(CupertinoIcons.settings, () => Get.toNamed('/settings')),
+          _iconButton(CupertinoIcons.settings, () => Navigator.of(context).pushNamed('/settings')),
         ],
       ),
     );
@@ -289,30 +285,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         child: SizedBox(
                           width: 72,
                           height: 72,
-                          child: Obx(
-                            () =>
-                                _profile.photoUrl.value.isNotEmpty
+                          child: ValueListenableBuilder<String>(
+                            valueListenable: _profile.photoUrl,
+                            builder: (_, photo, __) =>
+                                photo.isNotEmpty
                                     ? Image.network(
-                                      _profile.photoUrl.value,
-                                      fit: BoxFit.cover,
-                                      errorBuilder:
-                                          (_, __, ___) => Container(
-                                            color: raised,
-                                            child: const Icon(
-                                              CupertinoIcons.person_fill,
-                                              color: muted,
-                                              size: 32,
+                                        photo,
+                                        fit: BoxFit.cover,
+                                        errorBuilder:
+                                            (_, __, ___) => Container(
+                                              color: raised,
+                                              child: const Icon(
+                                                CupertinoIcons.person_fill,
+                                                color: muted,
+                                                size: 32,
+                                              ),
                                             ),
-                                          ),
-                                    )
+                                      )
                                     : Container(
-                                      color: raised,
-                                      child: const Icon(
-                                        CupertinoIcons.person_fill,
-                                        color: muted,
-                                        size: 32,
+                                        color: raised,
+                                        child: const Icon(
+                                          CupertinoIcons.person_fill,
+                                          color: muted,
+                                          size: 32,
+                                        ),
                                       ),
-                                    ),
                           ),
                         ),
                       ),
@@ -346,63 +343,65 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(width: 16),
                 // Info
                 Expanded(
-                  child: Obx(
-                    () => Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _profile.name.value,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ValueListenableBuilder<String>(
+                        valueListenable: _profile.name,
+                        builder: (_, name, __) => Text(
+                          name,
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _profile.email.value.isNotEmpty
-                              ? _profile.email.value
-                              : 'No email linked',
+                      ),
+                      const SizedBox(height: 4),
+                      ValueListenableBuilder<String>(
+                        valueListenable: _profile.email,
+                        builder: (_, email, __) => Text(
+                          email.isNotEmpty ? email : 'No email linked',
                           style: TextStyle(color: muted, fontSize: 12),
                         ),
-                        const SizedBox(height: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                neon.withOpacity(0.15),
-                                neon.withOpacity(0.05),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: neon.withOpacity(0.3)),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                CupertinoIcons.rosette,
-                                color: neon,
-                                size: 14,
-                              ),
-                              SizedBox(width: 5),
-                              Text(
-                                'Premium',
-                                style: TextStyle(
-                                  color: neon,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              neon.withOpacity(0.15),
+                              neon.withOpacity(0.05),
                             ],
                           ),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: neon.withOpacity(0.3)),
                         ),
-                      ],
-                    ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              CupertinoIcons.rosette,
+                              color: neon,
+                              size: 14,
+                            ),
+                            SizedBox(width: 5),
+                            Text(
+                              'Premium',
+                              style: TextStyle(
+                                color: neon,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 Icon(CupertinoIcons.pencil, color: muted, size: 20),
@@ -695,7 +694,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (confirmed != true) return;
     await FirebaseAuth.instance.signOut();
-    Get.offAllNamed('/login');
+    Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
   }
 
   Widget _menuTile(Map<String, dynamic> item, int index) {

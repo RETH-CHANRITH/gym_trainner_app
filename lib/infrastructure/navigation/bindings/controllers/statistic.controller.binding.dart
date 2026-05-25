@@ -1,6 +1,4 @@
-import 'package:get/get.dart';
-
-class StatisticControllerBinding extends Bindings {
-  @override
+class StatisticControllerBinding {
+  /// Placeholder binding for compatibility; controllers are provided via Riverpod.
   void dependencies() {}
 }

@@ -1,16 +1,17 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../controllers/get_started_controller.dart';
 import '../../../../config/glass_ui.dart';
+import '../../../providers/app_providers.dart';
 
-class GetStartedView extends GetView<GetStartedController> {
+class GetStartedView extends ConsumerWidget {
   const GetStartedView({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(getStartedControllerProvider);
     return Scaffold(
       backgroundColor: kInk,
       body: Stack(

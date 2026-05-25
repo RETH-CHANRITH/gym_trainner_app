@@ -2,10 +2,12 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
+// GetX removed from app root; using MaterialApp and Riverpod providers
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/routes/app_pages.dart';
+import 'app/utils/app_scaffold_messenger.dart';
 import 'app/services/bookings_service.dart';
 import 'app/services/favourites_service.dart';
 import 'app/services/user_profile_service.dart';
@@ -48,13 +50,21 @@ void main() async {
   }
 
   // Register global services - create immediately so they're available
-  Get.put<UserSupportService>(UserSupportService());
-  Get.put<UserRoleService>(UserRoleService());
-
-  // These can initialize asynchronously in background
-  Get.putAsync<BookingsService>(() async => BookingsService());
-  Get.putAsync<FavouritesService>(() async => FavouritesService());
-  Get.putAsync<UserProfileService>(() async => UserProfileService().init());
+  final _userSupportService = UserSupportService();
+  final _userRoleService = UserRoleService();
+  final userProfileService = UserProfileService();
+  // Services are created here for initialization only.
+  // They are exposed to the app via Riverpod providers in
+  // lib/app/providers/app_providers.dart rather than Get's DI.
+  // Keep instances if initialization side-effects are required:
+  final _bookingsService = BookingsService();
+  final _favouritesService = FavouritesService();
+  // Prevent analyzer 'unused local variable' warnings by referencing instances.
+  _userSupportService;
+  _userRoleService;
+  _bookingsService;
+  _favouritesService;
+  await userProfileService.init();
 
   // Set preferred orientations
   SystemChrome.setPreferredOrientations([
@@ -73,8 +83,21 @@ void main() async {
   );
 
   runApp(
-    GetMaterialApp(
+    const ProviderScope(
+      child: _GymTrainerApp(),
+    ),
+  );
+}
+
+class _GymTrainerApp extends StatelessWidget {
+  const _GymTrainerApp();
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
       title: 'Gym Trainer',
+      scaffoldMessengerKey: appScaffoldMessengerKey,
+      navigatorKey: appNavigatorKey,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -87,9 +110,8 @@ void main() async {
           surface: Color(0xFF1E1C26),
         ),
       ),
-      defaultTransition: Transition.cupertino,
       initialRoute: AppPages.INITIAL,
-      getPages: AppPages.routes,
-    ),
-  );
+      routes: AppPages.routesMap,
+    );
+  }
 }

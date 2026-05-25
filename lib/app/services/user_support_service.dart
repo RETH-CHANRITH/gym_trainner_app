@@ -1,8 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:get/get.dart';
-
-class UserSupportService extends GetxService {
+import 'package:flutter/material.dart';
+import 'dart:developer' as developer;
+class UserSupportService {
   final _auth = FirebaseAuth.instance;
   final _firestore = FirebaseFirestore.instance;
 
@@ -10,20 +10,18 @@ class UserSupportService extends GetxService {
     required String subject,
     required String message,
     String category = 'general',
+    BuildContext? context,
   }) async {
     final user = _auth.currentUser;
     if (user == null) {
-      Get.snackbar('Login required', 'Please login to contact support.');
+      _showMessage(context, 'Login required', 'Please login to contact support.');
       return false;
     }
 
     final trimmedSubject = subject.trim();
     final trimmedMessage = message.trim();
     if (trimmedSubject.isEmpty || trimmedMessage.length < 10) {
-      Get.snackbar(
-        'Invalid ticket',
-        'Please add a subject and at least 10 characters in your message.',
-      );
+      _showMessage(context, 'Invalid ticket', 'Please add a subject and at least 10 characters in your message.');
       return false;
     }
 
@@ -48,16 +46,13 @@ class UserSupportService extends GetxService {
   Future<bool> requestAccountDeletion({required String reason}) async {
     final user = _auth.currentUser;
     if (user == null) {
-      Get.snackbar('Login required', 'Please login to submit this request.');
+      _showMessage(null, 'Login required', 'Please login to submit this request.');
       return false;
     }
 
     final trimmedReason = reason.trim();
     if (trimmedReason.length < 10) {
-      Get.snackbar(
-        'Reason required',
-        'Please provide at least 10 characters for the deletion reason.',
-      );
+      _showMessage(null, 'Reason required', 'Please provide at least 10 characters for the deletion reason.');
       return false;
     }
 
@@ -75,5 +70,16 @@ class UserSupportService extends GetxService {
     });
 
     return true;
+  }
+
+  void _showMessage(BuildContext? context, String title, String message) {
+    final text = '$title: $message';
+    if (context != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
+      );
+    } else {
+      developer.log(text, name: 'UserSupportService');
+    }
   }
 }

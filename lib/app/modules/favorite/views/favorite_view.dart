@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../config/glass_ui.dart';
+import '../../../providers/app_providers.dart';
 import '../../my_bookings/controllers/my_bookings_controller.dart';
-import '../../wallet/controllers/wallet_controller.dart';
 import '../../../services/favourites_service.dart';
 
 const Color ink = Color(0xFF0A0A0F);
@@ -18,34 +18,28 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class FavouriteView extends StatefulWidget {
+class FavouriteView extends ConsumerStatefulWidget {
   const FavouriteView({super.key});
   @override
-  State<FavouriteView> createState() => _FavouriteViewState();
+  ConsumerState<FavouriteView> createState() => _FavouriteViewState();
 }
 
-class _FavouriteViewState extends State<FavouriteView> {
+class _FavouriteViewState extends ConsumerState<FavouriteView> {
   int _mainTab = 0; // 0 = Favourites, 1 = My Bookings
   int _bookingTab = 0; // 0 = Upcoming,   1 = Past
 
-  late final MyBookingsController _bookingsCtrl;
-  late final FavouritesService _favSvc;
+  MyBookingsController get _bookingsCtrl => ref.watch(myBookingsControllerProvider);
 
   @override
   void initState() {
     super.initState();
-    _favSvc = Get.find<FavouritesService>();
-    if (!Get.isRegistered<WalletController>()) {
-      Get.put<WalletController>(WalletController(), permanent: false);
-    }
-    if (!Get.isRegistered<MyBookingsController>()) {
-      Get.put<MyBookingsController>(MyBookingsController(), permanent: false);
-    }
-    _bookingsCtrl = Get.find<MyBookingsController>();
+    // Ensure wallet controller is created via Riverpod provider
+    ref.read(walletControllerProvider);
   }
 
   @override
   Widget build(BuildContext context) {
+    final favSvc = ref.watch(favouritesServiceProvider);
     return Scaffold(
       backgroundColor: ink,
       body: Stack(
@@ -55,14 +49,14 @@ class _FavouriteViewState extends State<FavouriteView> {
             bottom: false,
             child: Column(
               children: [
-                _buildHeader(),
+                _buildHeader(favSvc),
                 const SizedBox(height: 24),
                 _buildMainTabs(),
                 const SizedBox(height: 20),
                 Expanded(
                   child:
                       _mainTab == 0
-                          ? _buildFavouritesList()
+                          ? _buildFavouritesList(favSvc)
                           : _buildBookingsSection(),
                 ),
               ],
@@ -73,7 +67,7 @@ class _FavouriteViewState extends State<FavouriteView> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(FavouritesService favSvc) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
       child: Row(
@@ -111,11 +105,9 @@ class _FavouriteViewState extends State<FavouriteView> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Obx(
-                  () => Text(
-                    '${_favSvc.favourites.length} trainer${_favSvc.favourites.length == 1 ? '' : 's'} saved',
-                    style: TextStyle(color: muted, fontSize: 13),
-                  ),
+                Text(
+                  '${favSvc.favourites.length} trainer${favSvc.favourites.length == 1 ? '' : 's'} saved',
+                  style: TextStyle(color: muted, fontSize: 13),
                 ),
               ],
             ),
@@ -167,9 +159,9 @@ class _FavouriteViewState extends State<FavouriteView> {
   }
 
   // ─── Favourites tab ──────────────────────────────────────────────────────
-  Widget _buildFavouritesList() {
-    return Obx(() {
-      final list = _favSvc.favourites;
+  Widget _buildFavouritesList(FavouritesService favSvc) {
+    return Builder(builder: (_) {
+      final list = favSvc.favourites;
       if (list.isEmpty) {
         return Center(
           child: Column(
@@ -219,10 +211,12 @@ class _FavouriteViewState extends State<FavouriteView> {
         _buildBookingSubTabs(),
         const SizedBox(height: 12),
         Expanded(
-          child: GetX<MyBookingsController>(
-            builder: (ctrl) {
-              final list =
-                  _bookingTab == 0 ? ctrl.upcomingBookings : ctrl.pastBookings;
+          child: AnimatedBuilder(
+            animation: _bookingsCtrl,
+            builder: (context, _) {
+              final list = _bookingTab == 0
+                  ? _bookingsCtrl.upcomingBookings
+                  : _bookingsCtrl.pastBookings;
               if (list.isEmpty) {
                 return Center(
                   child: Column(
@@ -865,8 +859,7 @@ class _FavouriteViewState extends State<FavouriteView> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(20),
-            onTap:
-                () => Get.toNamed(
+                onTap: () => Navigator.of(context).pushNamed(
                   '/trainer-details',
                   arguments: {...t, 'isAvailable': t['available'] ?? false},
                 ),
@@ -1017,7 +1010,7 @@ class _FavouriteViewState extends State<FavouriteView> {
                     children: [
                       // Red heart remove button
                       GestureDetector(
-                        onTap: () => _favSvc.toggle(t),
+                        onTap: () => ref.read(favouritesServiceProvider).toggle(t),
                         child: Container(
                           width: 46,
                           height: 46,
@@ -1049,16 +1042,15 @@ class _FavouriteViewState extends State<FavouriteView> {
                           icon: CupertinoIcons.calendar,
                           label: 'Book Session',
                           filled: true,
-                          onTap:
-                              () => Get.toNamed(
-                                '/book-session',
-                                arguments: {
-                                  'name': t['name'],
-                                  'specialty': t['specialty'],
-                                  'portrait': t['portrait'],
-                                  'price': t['price'],
-                                },
-                              ),
+                          onTap: () => Navigator.of(context).pushNamed(
+                            '/book-session',
+                            arguments: {
+                              'name': t['name'],
+                              'specialty': t['specialty'],
+                              'portrait': t['portrait'],
+                              'price': t['price'],
+                            },
+                          ),
                         ),
                       ),
                     ],

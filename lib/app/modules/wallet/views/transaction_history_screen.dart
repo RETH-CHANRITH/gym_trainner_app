@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+// Using Flutter modal sheets instead of GetX
 import '../../../../config/glass_ui.dart';
 import '../controllers/wallet_controller.dart';
+import '../../../providers/app_providers.dart';
 
 // ─── Design Tokens (same as wallet_screen) ──────────────────────────────────
 const Color _ink = Color(0xFF0A0A0F);
@@ -13,18 +15,19 @@ const Color _neon = Color(0xFFCBFF47);
 const Color _coral = Color(0xFFFF5C5C);
 const Color _muted = Color(0xFF6B6B7E);
 
-class TransactionHistoryScreen extends GetView<WalletController> {
+class TransactionHistoryScreen extends ConsumerWidget {
   const TransactionHistoryScreen({super.key});
 
   /// true  → show only deposits & withdrawals (from "See all" on wallet screen)
   /// false → show trainer payment breakdown + all transactions (from "History" button)
-  bool get _walletOnly {
-    final args = Get.arguments;
+  bool _walletOnly(BuildContext context) {
+    final args = ModalRoute.of(context)?.settings.arguments;
     return args is Map && args['filter'] == 'wallet';
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(walletControllerProvider);
     return Scaffold(
       backgroundColor: _ink,
       body: Stack(
@@ -32,20 +35,18 @@ class TransactionHistoryScreen extends GetView<WalletController> {
           Positioned.fill(child: trainerBackground()),
           SafeArea(
             bottom: false,
-            child: Obx(
-              () => ListView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(0, 0, 0, 100),
-                children: [
-                  _buildHeader(),
-                  const SizedBox(height: 24),
-                  if (!_walletOnly) ...[
-                    _buildTrainerSummary(),
-                    const SizedBox(height: 28),
-                  ],
-                  _buildFullList(),
+            child: ListView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(0, 0, 0, 100),
+              children: [
+                _buildHeader(context, ref, controller),
+                const SizedBox(height: 24),
+                if (!_walletOnly(context)) ...[
+                  _buildTrainerSummary(controller),
+                  const SizedBox(height: 28),
                 ],
-              ),
+                _buildFullList(controller, context),
+              ],
             ),
           ),
         ],
@@ -54,13 +55,13 @@ class TransactionHistoryScreen extends GetView<WalletController> {
   }
 
   // ─── Header ───────────────────────────────────────────────────────────────
-  Widget _buildHeader() {
+  Widget _buildHeader(BuildContext context, WidgetRef ref, WalletController controller) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 24, 0),
       child: Row(
         children: [
           GestureDetector(
-            onTap: () => Get.back(),
+            onTap: () => Navigator.maybePop(context),
             child: Container(
               width: 40,
               height: 40,
@@ -82,7 +83,7 @@ class TransactionHistoryScreen extends GetView<WalletController> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _walletOnly ? 'Deposits & Withdrawals' : 'Payment History',
+                  _walletOnly(context) ? 'Deposits & Withdrawals' : 'Payment History',
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
@@ -90,7 +91,7 @@ class TransactionHistoryScreen extends GetView<WalletController> {
                   ),
                 ),
                 Text(
-                  _walletOnly
+                  _walletOnly(context)
                       ? 'Your top-ups and withdrawals'
                       : 'All your trainer payments',
                   style: const TextStyle(color: _muted, fontSize: 12),
@@ -104,7 +105,7 @@ class TransactionHistoryScreen extends GetView<WalletController> {
   }
 
   // ─── Trainer Summary Cards ────────────────────────────────────────────────
-  Widget _buildTrainerSummary() {
+  Widget _buildTrainerSummary(WalletController controller) {
     final summary = controller.trainerSummary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,21 +130,21 @@ class TransactionHistoryScreen extends GetView<WalletController> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             itemCount: summary.length,
             separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (_, i) => _buildTrainerCard(summary[i]),
+            itemBuilder: (ctx, i) => _buildTrainerCard(ctx, summary[i], controller),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildTrainerCard(Map<String, dynamic> s) {
+  Widget _buildTrainerCard(BuildContext context, Map<String, dynamic> s, WalletController controller) {
     final portrait = s['portrait'] as int?;
     final name = s['name'] as String;
     final total = s['total'] as int;
     final count = s['count'] as int;
 
     return GestureDetector(
-      onTap: () => _showTrainerDetail(s),
+      onTap: () => _showTrainerDetail(context, controller, s),
       child: Container(
         width: 140,
         padding: const EdgeInsets.all(16),
@@ -218,7 +219,7 @@ class TransactionHistoryScreen extends GetView<WalletController> {
     );
   }
 
-  void _showTrainerDetail(Map<String, dynamic> s) {
+  void _showTrainerDetail(BuildContext context, WalletController controller, Map<String, dynamic> s) {
     final name = s['name'] as String;
     final portrait = s['portrait'] as int?;
     final total = s['total'] as int;
@@ -229,8 +230,11 @@ class TransactionHistoryScreen extends GetView<WalletController> {
             .where((t) => t['title'] == 'Session — $name')
             .toList();
 
-    Get.bottomSheet(
-      Container(
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => Container(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
         decoration: const BoxDecoration(
           color: _card,
@@ -362,16 +366,15 @@ class TransactionHistoryScreen extends GetView<WalletController> {
           ],
         ),
       ),
-      isScrollControlled: true,
     );
   }
 
   // ─── Full Transaction List ────────────────────────────────────────────────
-  Widget _buildFullList() {
+  Widget _buildFullList(WalletController controller, BuildContext context) {
     final allTxs = controller.transactions;
     // In wallet-only mode show only deposits (credit) and withdrawals (non-session debits)
     final txs =
-        _walletOnly
+        _walletOnly(context)
             ? allTxs
                 .where(
                   (t) =>
@@ -381,7 +384,7 @@ class TransactionHistoryScreen extends GetView<WalletController> {
                 .toList()
             : allTxs;
 
-    final label = _walletOnly ? 'Deposits & Withdrawals' : 'All Transactions';
+    final label = _walletOnly(context) ? 'Deposits & Withdrawals' : 'All Transactions';
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -408,20 +411,20 @@ class TransactionHistoryScreen extends GetView<WalletController> {
               ),
             )
           else
-            ...txs.map((t) => _buildTxRow(t)),
+            ...txs.map((t) => _buildTxRow(t, context)),
         ],
       ),
     );
   }
 
-  Widget _buildTxRow(Map<String, dynamic> t) {
+  Widget _buildTxRow(Map<String, dynamic> t, BuildContext context) {
     final isCredit = t['type'] == 'credit';
     final isSession = !isCredit && (t['title'] as String).startsWith('Session');
     final amount = (t['amount'] as int).abs();
     final portrait = t['portrait'] as int?;
 
     return GestureDetector(
-      onTap: () => _showTxDetail(t),
+      onTap: () => _showTxDetail(t, context),
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),
@@ -500,7 +503,7 @@ class TransactionHistoryScreen extends GetView<WalletController> {
     );
   }
 
-  void _showTxDetail(Map<String, dynamic> t) {
+  void _showTxDetail(Map<String, dynamic> t, BuildContext context) {
     final isCredit = t['type'] == 'credit';
     final isSession = !isCredit && (t['title'] as String).startsWith('Session');
     final isWithdrawal = !isCredit && (t['title'] as String) == 'Withdrawal';
@@ -582,8 +585,11 @@ class TransactionHistoryScreen extends GetView<WalletController> {
               ),
     );
 
-    Get.bottomSheet(
-      Container(
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
         decoration: const BoxDecoration(
           color: _card,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -740,8 +746,6 @@ class TransactionHistoryScreen extends GetView<WalletController> {
           ],
         ),
       ),
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
     );
   }
 

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../config/glass_ui.dart';
-import '../controllers/streak_details_controller.dart';
+import '../../../providers/app_providers.dart';
 
 // ─── Design Tokens ──────────────────────────────────────────────────────────
 const Color ink = Color(0xFF0A0A0F);
@@ -16,11 +16,12 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class StreakDetailsView extends GetView<StreakDetailsController> {
+class StreakDetailsView extends ConsumerWidget {
   const StreakDetailsView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(streakDetailsControllerProvider);
     return Scaffold(
       backgroundColor: ink,
       appBar: AppBar(
@@ -28,7 +29,7 @@ class StreakDetailsView extends GetView<StreakDetailsController> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(CupertinoIcons.back, color: Colors.white),
-          onPressed: () => Get.back(),
+          onPressed: () => Navigator.maybePop(context),
         ),
         centerTitle: true,
         title: const Text(
@@ -44,8 +45,9 @@ class StreakDetailsView extends GetView<StreakDetailsController> {
             child: Column(
               children: [
                 // ─── Streak Counter ────────────────────────────────────────
-                Obx(
-                  () => Container(
+                AnimatedBuilder(
+                  animation: controller,
+                  builder: (_, __) => Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 32),
                     decoration: BoxDecoration(
@@ -65,7 +67,7 @@ class StreakDetailsView extends GetView<StreakDetailsController> {
                             ),
                             const SizedBox(width: 12),
                             Text(
-                              '${controller.streak.value}',
+                              '${controller.streak}',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 48,
@@ -76,9 +78,7 @@ class StreakDetailsView extends GetView<StreakDetailsController> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          controller.streak.value == 1
-                              ? 'Day Streak'
-                              : 'Days Streak',
+                          controller.streak == 1 ? 'Day Streak' : 'Days Streak',
                           style: const TextStyle(color: coral, fontSize: 18),
                         ),
                         const SizedBox(height: 16),
@@ -102,8 +102,9 @@ class StreakDetailsView extends GetView<StreakDetailsController> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Obx(
-                  () => Wrap(
+                AnimatedBuilder(
+                  animation: controller,
+                  builder: (_, __) => Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: List.generate(
@@ -111,12 +112,7 @@ class StreakDetailsView extends GetView<StreakDetailsController> {
                           ? 7
                           : controller.streakHistory.length,
                       (index) {
-                        final item =
-                            controller.streakHistory[controller
-                                    .streakHistory
-                                    .length -
-                                7 +
-                                index];
+                        final item = controller.streakHistory[controller.streakHistory.length - 7 + index];
                         return Container(
                           width: 45,
                           height: 60,

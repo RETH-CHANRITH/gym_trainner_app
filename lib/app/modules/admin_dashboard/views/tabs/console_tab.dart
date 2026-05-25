@@ -1,21 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../../config/glass_ui.dart';
-import '../../controllers/admin_dashboard_controller.dart';
+import '../../../../providers/app_providers.dart';
 import '../components/admin_components.dart';
 
-class ConsoleTab extends GetView<AdminDashboardController> {
+class ConsoleTab extends ConsumerWidget {
   const ConsoleTab({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      if (controller.isLoading.value) {
-        return _buildLoadingState();
-      }
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(adminDashboardControllerProvider);
 
-      return SingleChildScrollView(
+    if (controller.isLoading) {
+      return _buildLoadingState();
+    }
+
+    return SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -41,38 +42,29 @@ class ConsoleTab extends GetView<AdminDashboardController> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               children: [
-                Obx(
-                  () => KpiCard(
-                    title: 'Active Users',
-                    value: '${controller.activeUsersCount.value}',
-                    icon: Icons.people_rounded,
-                    accentColor: kSky,
-                  ),
+                KpiCard(
+                  title: 'Active Users',
+                  value: '${controller.activeUsersCount}',
+                  icon: Icons.people_rounded,
+                  accentColor: kSky,
                 ),
-                Obx(
-                  () => KpiCard(
-                    title: 'Active Trainers',
-                    value: '${controller.activeTrainersCount.value}',
-                    icon: Icons.verified_rounded,
-                    accentColor: kLilac,
-                  ),
+                KpiCard(
+                  title: 'Active Trainers',
+                  value: '${controller.activeTrainersCount}',
+                  icon: Icons.verified_rounded,
+                  accentColor: kLilac,
                 ),
-                Obx(
-                  () => KpiCard(
-                    title: 'Open Bookings',
-                    value: '${controller.openBookingsCount.value}',
-                    icon: Icons.calendar_month_rounded,
-                    accentColor: kNeon,
-                  ),
+                KpiCard(
+                  title: 'Open Bookings',
+                  value: '${controller.openBookingsCount}',
+                  icon: Icons.calendar_month_rounded,
+                  accentColor: kNeon,
                 ),
-                Obx(
-                  () => KpiCard(
-                    title: 'Pending Apps',
-                    value:
-                        '${controller.pendingTrainerApplicationsCount.value}',
-                    icon: Icons.pending_actions_rounded,
-                    accentColor: Colors.orange,
-                  ),
+                KpiCard(
+                  title: 'Pending Apps',
+                  value: '${controller.pendingTrainerApplicationsCount}',
+                  icon: Icons.pending_actions_rounded,
+                  accentColor: Colors.orange,
                 ),
               ],
             ),
@@ -95,37 +87,29 @@ class ConsoleTab extends GetView<AdminDashboardController> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               children: [
-                Obx(
-                  () => KpiCard(
-                    title: 'Support Queue',
-                    value: '${controller.supportOpenCount.value}',
-                    icon: Icons.support_agent_rounded,
-                    accentColor: kCoral,
-                  ),
+                KpiCard(
+                  title: 'Support Queue',
+                  value: '${controller.supportOpenCount}',
+                  icon: Icons.support_agent_rounded,
+                  accentColor: kCoral,
                 ),
-                Obx(
-                  () => KpiCard(
-                    title: 'Open Disputes',
-                    value: '${controller.disputeOpenCount.value}',
-                    icon: Icons.gavel_rounded,
-                    accentColor: Colors.red,
-                  ),
+                KpiCard(
+                  title: 'Open Disputes',
+                  value: '${controller.disputeOpenCount}',
+                  icon: Icons.gavel_rounded,
+                  accentColor: Colors.red,
                 ),
-                Obx(
-                  () => KpiCard(
-                    title: 'Pending Payouts',
-                    value: '${controller.payoutPendingCount.value}',
-                    icon: Icons.account_balance_wallet_rounded,
-                    accentColor: kSky,
-                  ),
+                KpiCard(
+                  title: 'Pending Payouts',
+                  value: '${controller.payoutPendingCount}',
+                  icon: Icons.account_balance_wallet_rounded,
+                  accentColor: kSky,
                 ),
-                Obx(
-                  () => KpiCard(
-                    title: 'Pending Refunds',
-                    value: '${controller.refundPendingCount.value}',
-                    icon: Icons.money_off_rounded,
-                    accentColor: Colors.amber,
-                  ),
+                KpiCard(
+                  title: 'Pending Refunds',
+                  value: '${controller.refundPendingCount}',
+                  icon: Icons.money_off_rounded,
+                  accentColor: Colors.amber,
                 ),
               ],
             ),
@@ -187,25 +171,21 @@ class ConsoleTab extends GetView<AdminDashboardController> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Obx(
-                    () => Text(
-                      '\$${controller.monthlyRevenue.value.toStringAsFixed(2)}',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
+                  Text(
+                    '\$${controller.monthlyRevenue.toStringAsFixed(2)}',
+                    style: GoogleFonts.dmSans(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Obx(
-                    () => Text(
-                      '${controller.transactions.length} transactions',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w400,
-                        color: kMuted,
-                      ),
+                  Text(
+                    '${controller.transactions.length} transactions',
+                    style: GoogleFonts.dmSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                      color: kMuted,
                     ),
                   ),
                 ],
@@ -217,22 +197,20 @@ class ConsoleTab extends GetView<AdminDashboardController> {
             Row(
               children: [
                 Expanded(
-                  child: KpiCard(
-                    title: 'GDPR Requests',
-                    value: '${controller.gdprPendingCount.value}',
-                    icon: Icons.privacy_tip_rounded,
-                    accentColor: Colors.purple,
-                  ),
+                    child: KpiCard(
+                      title: 'GDPR Requests',
+                      value: '${controller.gdprPendingCount}',
+                      icon: Icons.privacy_tip_rounded,
+                      accentColor: Colors.purple,
+                    ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Obx(
-                    () => KpiCard(
-                      title: 'Audit Logs',
-                      value: '${controller.auditLogs.length}',
-                      icon: Icons.history_rounded,
-                      accentColor: kSky,
-                    ),
+                  child: KpiCard(
+                    title: 'Audit Logs',
+                    value: '${controller.auditLogs.length}',
+                    icon: Icons.history_rounded,
+                    accentColor: kSky,
                   ),
                 ),
               ],
@@ -256,7 +234,7 @@ class ConsoleTab extends GetView<AdminDashboardController> {
                 color: Colors.white.withOpacity(0.08),
                 border: Border.all(color: Colors.white.withOpacity(0.12)),
               ),
-              child: Obx(() {
+              child: () {
                 if (controller.recentActivity.isEmpty) {
                   return EmptyStateWidget(
                     title: 'No Activity',
@@ -286,13 +264,12 @@ class ConsoleTab extends GetView<AdminDashboardController> {
                     );
                   }),
                 );
-              }),
+              }(),
             ),
             const SizedBox(height: 32),
           ],
         ),
       );
-    });
   }
 
   Widget _buildStatusBanner() {

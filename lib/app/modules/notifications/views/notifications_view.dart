@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+// Using Navigator for simple back navigation in views
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../providers/app_providers.dart';
 import '../../../../config/glass_ui.dart';
 import '../controllers/notifications_controller.dart';
 
@@ -17,11 +19,12 @@ const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 const Color gold = Color(0xFFFFBB33);
 
-class NotificationsView extends GetView<NotificationsController> {
+class NotificationsView extends ConsumerWidget {
   const NotificationsView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(notificationsControllerProvider);
     return Scaffold(
       backgroundColor: ink,
       appBar: AppBar(
@@ -29,7 +32,7 @@ class NotificationsView extends GetView<NotificationsController> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(CupertinoIcons.back, color: Colors.white),
-          onPressed: () => Get.back(),
+          onPressed: () => Navigator.maybePop(context),
         ),
         centerTitle: true,
         title: const Text(
@@ -49,59 +52,55 @@ class NotificationsView extends GetView<NotificationsController> {
       body: Stack(
         children: [
           Positioned.fill(child: trainerBackground()),
-          Obx(() {
-            final unread = controller.unreadCount.value;
-            return Column(
-              children: [
-                if (unread > 0)
-                  Container(
-                    margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: neon.withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: neon.withOpacity(0.25)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          CupertinoIcons.bell_fill,
-                          color: neon,
-                          size: 16,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '$unread unread notification${unread > 1 ? 's' : ''}',
-                          style: const TextStyle(
-                            color: neon,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
+          Column(
+            children: [
+              if (controller.unreadCount > 0)
+                Container(
+                  margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
                   ),
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: controller.notifications.length,
-                    itemBuilder:
-                        (_, i) => _buildNotifCard(controller.notifications[i]),
+                  decoration: BoxDecoration(
+                    color: neon.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: neon.withOpacity(0.25)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        CupertinoIcons.bell_fill,
+                        color: neon,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${controller.unreadCount} unread notification${controller.unreadCount > 1 ? 's' : ''}',
+                        style: const TextStyle(
+                          color: neon,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            );
-          }),
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: controller.notifications.length,
+                  itemBuilder: (_, i) => _buildNotifCard(controller, controller.notifications[i]),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildNotifCard(Map<String, dynamic> n) {
+  Widget _buildNotifCard(NotificationsController controller, Map<String, dynamic> n) {
     final isRead = n['read'] as bool;
     final colorKey = n['color'] as String;
     final Color accentColor =

@@ -1,17 +1,20 @@
-import 'package:get/get.dart';
+import 'package:flutter/foundation.dart';
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
+import 'package:flutter/material.dart';
 
-class NotificationPermissionController extends GetxController {
-  var notificationEnabled = Rx<bool>(false);
+class NotificationPermissionController extends ChangeNotifier {
+  bool notificationEnabled = false;
 
   void toggleNotification(bool value) {
-    notificationEnabled.value = value;
+    notificationEnabled = value;
+    notifyListeners();
   }
 
   void nextStep() {
-    Get.toNamed('/profile-summary');
+    navigateToNamed('/profile-summary');
   }
 
   void goBack() {
-    Get.back();
+    navigateBack();
   }
 }

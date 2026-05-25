@@ -1,23 +1,27 @@
+import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+// GetX removed for DI; use constructor injection
+import 'package:gym_trainer/app/utils/app_scaffold_messenger.dart';
 import '../../../routes/app_pages.dart';
 import '../../../services/user_role_service.dart';
 
-class OnboardingController extends GetxController {
+class OnboardingController extends ChangeNotifier {
   final pageController = PageController();
-  final currentPage = 0.obs;
+  int currentPage = 0;
   final totalPages = 3;
 
-  // Get UserRoleService lazily when needed, not at init time
-  UserRoleService get _roleService => Get.find<UserRoleService>();
+  final UserRoleService _roleService;
+
+  OnboardingController(this._roleService);
 
   void onPageChanged(int index) {
-    currentPage.value = index;
+    currentPage = index;
+    notifyListeners();
   }
 
   void nextPage() {
-    if (currentPage.value < totalPages - 1) {
+    if (currentPage < totalPages - 1) {
       pageController.nextPage(
         duration: const Duration(milliseconds: 350),
         curve: Curves.easeInOut,
@@ -36,25 +40,25 @@ class OnboardingController extends GetxController {
         final role = await _roleService.ensureAndGetRole(user);
         switch (role) {
           case 'trainer':
-            Get.offAllNamed(Routes.TRAINER_DASHBOARD);
+            navigateToNamedAndRemoveAll(Routes.TRAINER_DASHBOARD);
             break;
           case 'admin':
-            Get.offAllNamed(Routes.ADMIN_DASHBOARD);
+            navigateToNamedAndRemoveAll(Routes.ADMIN_DASHBOARD);
             break;
           default:
-            Get.offAllNamed(Routes.HOME);
+            navigateToNamedAndRemoveAll(Routes.HOME);
         }
       } catch (_) {
-        Get.offAllNamed(Routes.HOME);
+        navigateToNamedAndRemoveAll(Routes.HOME);
       }
     } else {
-      Get.offAllNamed(Routes.LOGIN);
+      navigateToNamedAndRemoveAll(Routes.LOGIN);
     }
   }
 
   @override
-  void onClose() {
+  void dispose() {
     pageController.dispose();
-    super.onClose();
+    super.dispose();
   }
 }
