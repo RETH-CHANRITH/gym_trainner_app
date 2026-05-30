@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../services/user_profile_service.dart';
+import '../../../services/profile_edit_navigation.dart';
 import '../../../routes/app_router.dart';
 import '../../../../config/glass_ui.dart';
 
@@ -323,15 +324,9 @@ class ProfileSummaryView extends ConsumerWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: GestureDetector(
-                      onTap: () => AppRouter.pop(),
-                      child: LiquidTile(
-                        radius: 28,
-                        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
-                        child: Center(
-                          child: Text('Done', style: GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.w700, color: kSky)),
-                        ),
-                      ),
+                    child: neonButton(
+                      label: 'Continue',
+                      onPressed: () => finishProfileEditFlow(ref),
                     ),
                   ),
                 ],

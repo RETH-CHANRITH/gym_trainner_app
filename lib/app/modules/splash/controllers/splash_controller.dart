@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../routes/app_pages.dart';
 import '../../../routes/app_router.dart';
@@ -19,8 +22,24 @@ class SplashController {
   }
 
   Future<void> _navigate() async {
-    await bootstrap.ready;
-    await Future.delayed(const Duration(milliseconds: 3000));
+    final minimumSplash = Future<void>.delayed(
+      const Duration(milliseconds: 2000),
+    );
+
+    try {
+      await bootstrap.ready.timeout(
+        const Duration(seconds: 12),
+        onTimeout: () {
+          debugPrint(
+            '⚠️ Bootstrap did not finish in time; continuing past splash',
+          );
+        },
+      );
+    } catch (e, st) {
+      debugPrint('⚠️ Bootstrap failed on splash: $e\n$st');
+    }
+
+    await minimumSplash;
     AppRouter.go(Routes.ONBOARDING);
   }
 }

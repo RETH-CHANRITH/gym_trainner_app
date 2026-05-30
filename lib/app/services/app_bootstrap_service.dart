@@ -20,16 +20,21 @@ class AppBootstrapService {
   Future<void> get ready => _ready.future;
 
   Future<void> run() async {
+    var firebaseInitialized = false;
     try {
       await _initSupabase();
-      final initialized = await _initFirebase();
-      if (initialized) {
-        await _initMessaging();
-      }
+      firebaseInitialized = await _initFirebase();
+    } catch (e, st) {
+      debugPrint('⚠️ Bootstrap error: $e\n$st');
     } finally {
       if (!_ready.isCompleted) {
         _ready.complete();
       }
+    }
+
+    // FCM can hang on emulators (getToken / requestPermission). Never block splash.
+    if (firebaseInitialized) {
+      unawaited(_initMessaging());
     }
   }
 
@@ -38,7 +43,7 @@ class AppBootstrapService {
     int retryCount = 0;
     while (!firebaseInitialized && retryCount < 3) {
       try {
-        await Firebase.initializeApp();
+        await Firebase.initializeApp().timeout(const Duration(seconds: 10));
         firebaseInitialized = true;
         debugPrint('✅ Firebase initialized successfully');
       } catch (e) {
@@ -62,8 +67,10 @@ class AppBootstrapService {
       await Supabase.initialize(
         url: SupabaseConfig.url,
         anonKey: SupabaseConfig.anonKey,
-      );
+      ).timeout(const Duration(seconds: 10));
       debugPrint('✅ Supabase initialized');
+    } on TimeoutException {
+      debugPrint('⚠️ Supabase initialization timed out');
     } catch (e) {
       debugPrint('⚠️ Supabase initialization error: $e');
     }
@@ -72,29 +79,29 @@ class AppBootstrapService {
   Future<void> _initMessaging() async {
     try {
       final messaging = FirebaseMessaging.instance;
+      const timeout = Duration(seconds: 8);
 
-      // Request notification permissions (iOS)
-      await messaging.requestPermission(
-        alert: true,
-        announcement: false,
-        badge: true,
-        sound: true,
-      );
+      await messaging
+          .requestPermission(
+            alert: true,
+            announcement: false,
+            badge: true,
+            sound: true,
+          )
+          .timeout(timeout);
 
-      // Set background message handler
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
-      // Get FCM token for device
-      final fcmToken = await messaging.getToken();
+      final fcmToken = await messaging.getToken().timeout(timeout);
       debugPrint('✅ FCM Token: $fcmToken');
 
-      // Listen for foreground messages
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
         debugPrint('🔔 Got foreground message: ${message.notification?.title}');
-        // TODO: Show notification in app
       });
 
       debugPrint('✅ Firebase Cloud Messaging initialized');
+    } on TimeoutException {
+      debugPrint('⚠️ FCM initialization timed out (common on emulators)');
     } catch (e) {
       debugPrint('⚠️ FCM initialization error: $e');
     }

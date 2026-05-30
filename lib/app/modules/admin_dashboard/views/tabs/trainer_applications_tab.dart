@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../../config/glass_ui.dart';
 import '../../controllers/admin_dashboard_notifier.dart';
@@ -25,46 +24,48 @@ class TrainerApplicationsTab extends ConsumerWidget {
           ),
         ),
         Expanded(
-          child: () {
-            if (state.isLoading) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircularProgressIndicator(color: kNeon),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Loading applications...',
-                      style: GoogleFonts.dmSans(fontSize: 13, color: kMuted),
-                    ),
-                  ],
-                ),
+          child: Builder(
+            builder: (context) {
+              if (state.isLoading) {
+                return const Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      CircularProgressIndicator(color: kNeon),
+                      SizedBox(height: 16),
+                      Text(
+                        'Loading applications...',
+                        style: TextStyle(fontSize: 13, color: kMuted),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              final pending = state.trainerApplications.where((app) => app['status'] == 'pending').toList();
+
+              if (pending.isEmpty) {
+                return const EmptyStateWidget(
+                  title: 'No Pending Applications',
+                  message: 'All trainer applications have been reviewed',
+                  icon: Icons.done_all_rounded,
+                );
+              }
+
+              return ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                itemCount: pending.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (context, index) => _buildApplicationCard(context, ref, pending[index]),
               );
-            }
-
-            final pending = state.trainerApplications.where((app) => app['status'] == 'pending').toList();
-
-            if (pending.isEmpty) {
-              return EmptyStateWidget(
-                title: 'No Pending Applications',
-                message: 'All trainer applications have been reviewed',
-                icon: Icons.done_all_rounded,
-              );
-            }
-
-            return ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              itemCount: pending.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (context, index) => _buildApplicationCard(context, pending[index]),
-            );
-          }(),
+            },
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildApplicationCard(BuildContext context, Map<String, dynamic> app) {
+  Widget _buildApplicationCard(BuildContext context, WidgetRef ref, Map<String, dynamic> app) {
     final appId = app['id'] as String? ?? '';
     final userId = app['userId'] as String? ?? '';
     final name = app['fullName'] as String? ?? 'Unknown';
@@ -88,7 +89,7 @@ class TrainerApplicationsTab extends ConsumerWidget {
               CircleAvatar(
                 radius: 20,
                 backgroundColor: Colors.white.withOpacity(0.06),
-                child: Icon(Icons.person_4_rounded, color: kMuted),
+                child: const Icon(Icons.person_4_rounded, color: kMuted),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -203,7 +204,6 @@ class TrainerApplicationsTab extends ConsumerWidget {
   }
 
   void _showRejectDialog(BuildContext context, WidgetRef ref, String appId) {
-    final controller = ref.read(adminDashboardNotifierProvider.notifier);
     final notesController = TextEditingController();
 
     showDialog<void>(

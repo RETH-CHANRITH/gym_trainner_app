@@ -24,11 +24,11 @@ class LoginState {
 }
 
 final loginControllerProvider =
-    AutoDisposeNotifierProvider<LoginController, LoginState>(
+    NotifierProvider<LoginController, LoginState>(
       LoginController.new,
     );
 
-class LoginController extends AutoDisposeNotifier<LoginState> {
+class LoginController extends Notifier<LoginState> {
   late final TextEditingController emailController;
   late final TextEditingController passwordController;
   int _wrongPasswordCount = 0;

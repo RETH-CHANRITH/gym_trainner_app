@@ -1,4 +1,6 @@
 import 'dart:ui';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -16,8 +18,12 @@ class _SplashViewState extends ConsumerState<SplashView> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(splashControllerProvider).start();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await ref.read(splashControllerProvider).start();
+      } catch (e, st) {
+        debugPrint('⚠️ Splash navigation failed: $e\n$st');
+      }
     });
   }
 
@@ -184,8 +190,9 @@ class _SplashBodyState extends State<_SplashBody>
                         turns: _spinCtrl,
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(999),
-                          child: BackdropFilter(
-                            filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                          child: backdropBlur(
+                            sigmaX: 30,
+                            sigmaY: 30,
                             child: Container(
                               width: 120,
                               height: 120,

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../../config/glass_ui.dart';
 import '../../controllers/admin_dashboard_notifier.dart';
@@ -39,7 +38,7 @@ class UsersTab extends ConsumerWidget {
                           fontSize: 14,
                           color: kMuted,
                         ),
-                        prefixIcon: Icon(Icons.search_rounded, color: kNeon),
+                        prefixIcon: const Icon(Icons.search_rounded, color: kNeon),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
                           borderSide: BorderSide(
@@ -100,7 +99,6 @@ class UsersTab extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -115,40 +113,42 @@ class UsersTab extends ConsumerWidget {
         ),
         // ─── List ───────────────────────────────────────────────────────────
         Expanded(
-          child: () {
-            if (state.isLoading) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircularProgressIndicator(color: kNeon),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Loading users...',
-                      style: GoogleFonts.dmSans(fontSize: 13, color: kMuted),
-                    ),
-                  ],
-                ),
-              );
-            }
+          child: Builder(
+            builder: (context) {
+              if (state.isLoading) {
+                return const Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      CircularProgressIndicator(color: kNeon),
+                      SizedBox(height: 16),
+                      Text(
+                        'Loading users...',
+                        style: TextStyle(fontSize: 13, color: kMuted),
+                      ),
+                    ],
+                  ),
+                );
+              }
 
-            if (state.users.isEmpty) {
-              return EmptyStateWidget(
-                title: 'No Users Found',
-                message: 'No users match your search criteria',
-                icon: Icons.person_off_rounded,
+              if (state.users.isEmpty) {
+                return const EmptyStateWidget(
+                  title: 'No Users Found',
+                  message: 'No users match your search criteria',
+                  icon: Icons.person_off_rounded,
+                );
+              }
+              return ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                itemCount: state.users.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final user = state.users[index];
+                  return _buildUserCard(context, ref, user);
+                },
               );
-            }
-            return ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              itemCount: state.users.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final user = state.users[index];
-                return _buildUserCard(context, ref, user);
-              },
-            );
-          }(),
+            },
+          ),
         ),
       ],
     );
@@ -162,15 +162,10 @@ class UsersTab extends ConsumerWidget {
     final role = user['role'] as String? ?? 'user';
     final status = user['accountStatus'] as String? ?? 'active';
 
-    // Handle Timestamp or String for createdAt
     String createdAt = 'N/A';
     final createdAtValue = user['createdAt'];
     if (createdAtValue != null) {
-      if (createdAtValue is String) {
-        createdAt = createdAtValue;
-      } else {
-        createdAt = createdAtValue.toString();
-      }
+      createdAt = createdAtValue.toString();
     }
 
     return GestureDetector(
@@ -315,7 +310,6 @@ class UsersTab extends ConsumerWidget {
   }
 
   void _showSuspendDialog(BuildContext context, WidgetRef ref, String? userId, String name) {
-    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
     final reasonController = TextEditingController();
     showDialog<void>(
       context: context,
@@ -471,31 +465,7 @@ class UsersTab extends ConsumerWidget {
 
   String _formatProfileValue(dynamic value) {
     if (value == null) return 'N/A';
-    if (value is DateTime) return _formatDateTime(value.toLocal());
-
-    final text = value.toString();
-    final tsMatch = RegExp(
-      r'Timestamp\(seconds=(\d+),\s*nanoseconds=(\d+)\)',
-    ).firstMatch(text);
-    if (tsMatch != null) {
-      final seconds = int.tryParse(tsMatch.group(1) ?? '');
-      if (seconds != null) {
-        final dt =
-            DateTime.fromMillisecondsSinceEpoch(seconds * 1000).toLocal();
-        return _formatDateTime(dt);
-      }
-    }
-
-    return text.isEmpty ? '—' : text;
-  }
-
-  String _formatDateTime(DateTime dt) {
-    final y = dt.year.toString().padLeft(4, '0');
-    final m = dt.month.toString().padLeft(2, '0');
-    final d = dt.day.toString().padLeft(2, '0');
-    final hh = dt.hour.toString().padLeft(2, '0');
-    final mm = dt.minute.toString().padLeft(2, '0');
-    return '$y-$m-$d $hh:$mm';
+    return value.toString().isEmpty ? '—' : value.toString();
   }
 
   String _initials(String text) {

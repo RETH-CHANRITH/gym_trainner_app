@@ -1,42 +1,20 @@
-import 'package:get/get.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../routes/app_pages.dart';
+
 import '../../../routes/app_router.dart';
+import '../../../services/profile_edit_navigation.dart';
 import '../../../services/snackbar_service.dart';
 import '../../../services/user_profile_service.dart';
 
-class ProfileSummaryController extends GetxController {
-  // Access the profile state and controller via Riverpod providers
-  UserProfileState get profile => ProviderContainer().read(userProfileControllerProvider);
-  UserProfileController get profileController => ProviderContainer().read(userProfileControllerProvider.notifier);
-  Worker? _profileWorker;
+class ProfileSummaryState {
+  const ProfileSummaryState();
+}
 
+class ProfileSummaryController extends Notifier<ProfileSummaryState> {
   @override
-  void onInit() {
-    super.onInit();
-    _profileWorker = everAll(
-      [
-        // use state values from Riverpod provider
-        profile.name,
-        profile.email,
-        profile.photoUrl,
-        profile.gender,
-        profile.age,
-        profile.weight,
-        profile.height,
-        profile.fitnessGoal,
-        profile.activityLevel,
-        profile.fitnessLevel,
-        profile.isUploadingPhoto,
-      ],
-      (_) {
-        update();
-      },
-    );
-  }
+  ProfileSummaryState build() => const ProfileSummaryState();
 
   Future<void> changeProfileImage() async {
-    await profileController.pickAndUploadProfilePhoto();
+    await ref.read(userProfileControllerProvider.notifier).pickAndUploadProfilePhoto();
   }
 
   Future<bool> saveProfile({
@@ -64,7 +42,7 @@ class ProfileSummaryController extends GetxController {
       return false;
     }
 
-    await profileController.updateProfile(
+    await ref.read(userProfileControllerProvider.notifier).updateProfile(
       fullName: fullName.trim(),
       selectedGender: selectedGender,
       selectedAge: age,
@@ -79,18 +57,16 @@ class ProfileSummaryController extends GetxController {
     return true;
   }
 
-  void completeProfile() {
-    // Navigate to profile screen and clear previous routes
-    AppRouter.go(Routes.PROFILE);
+  void completeProfile(WidgetRef ref) {
+    finishProfileEditFlow(ref);
   }
 
   void goBack() {
     AppRouter.pop();
   }
-
-  @override
-  void onClose() {
-    _profileWorker?.dispose();
-    super.onClose();
-  }
 }
+
+final profileSummaryControllerProvider =
+    NotifierProvider<ProfileSummaryController, ProfileSummaryState>(
+      ProfileSummaryController.new,
+    );

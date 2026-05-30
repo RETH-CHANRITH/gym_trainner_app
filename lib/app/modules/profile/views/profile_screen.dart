@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../routes/app_router.dart';
 import '../../../../config/glass_ui.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import '../../../services/profile_edit_navigation.dart';
 import '../../../services/user_profile_service.dart';
 
 const Color ink = Color(0xFF0A0A0F);
@@ -20,7 +21,10 @@ const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
 class ProfileScreen extends ConsumerWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, this.embedded = false});
+
+  /// When true, rendered inside [HomeView] without a nested [Scaffold].
+  final bool embedded;
 
   void _softTap() => HapticFeedback.selectionClick();
 
@@ -55,7 +59,7 @@ class ProfileScreen extends ConsumerWidget {
               style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
-            Text(message, style: TextStyle(color: muted, fontSize: 13)),
+            Text(message, style: const TextStyle(color: muted, fontSize: 13)),
             const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
@@ -75,31 +79,34 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(userProfileControllerProvider);
 
-    return Scaffold(
-      backgroundColor: ink,
-      body: Stack(
-        children: [
-          Positioned.fill(child: trainerBackground()),
-          SafeArea(
-            bottom: false,
-            child: ListView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(0, 0, 0, 100),
-              children: [
-                _buildHeader(),
-                const SizedBox(height: 24),
-                _buildProfileCard(context, profile),
-                const SizedBox(height: 24),
-                _buildQuickStats(context),
-                const SizedBox(height: 24),
-                _buildGoalsSection(context),
-                const SizedBox(height: 24),
-                _buildMenuSection(context),
-              ],
-            ),
+    final body = _buildBody(context, ref, profile);
+    if (embedded) return body;
+    return Scaffold(backgroundColor: ink, body: body);
+  }
+
+  Widget _buildBody(BuildContext context, WidgetRef ref, UserProfileState profile) {
+    return Stack(
+      children: [
+        Positioned.fill(child: trainerBackground()),
+        SafeArea(
+          bottom: false,
+          child: ListView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(0, 0, 0, 100),
+            children: [
+              _buildHeader(),
+              const SizedBox(height: 24),
+              _buildProfileCard(context, ref, profile),
+              const SizedBox(height: 24),
+              _buildQuickStats(context),
+              const SizedBox(height: 24),
+              _buildGoalsSection(context),
+              const SizedBox(height: 24),
+              _buildMenuSection(context, ref),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -134,27 +141,7 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  Widget _iconButton(IconData icon, VoidCallback onTap) {
-    return Material(
-      color: card,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: stroke),
-          ),
-          child: Icon(icon, color: Colors.white70, size: 20),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildProfileCard(BuildContext context, UserProfileState profile) {
+  Widget _buildProfileCard(BuildContext context, WidgetRef ref, UserProfileState profile) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20),
       decoration: BoxDecoration(
@@ -168,9 +155,9 @@ class ProfileScreen extends ConsumerWidget {
       ),
       child: Material(
         color: Colors.transparent,
-          child: InkWell(
+        child: InkWell(
           borderRadius: BorderRadius.circular(24),
-          onTap: () => _handleMenuTap(context, 'Edit Profile'),
+          onTap: () => _handleMenuTap(context, ref, 'Edit Profile'),
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Row(
@@ -212,7 +199,6 @@ class ProfileScreen extends ConsumerWidget {
                                     size: 32,
                                   ),
                                 ),
-                          ),
                         ),
                       ),
                     ),
@@ -221,14 +207,14 @@ class ProfileScreen extends ConsumerWidget {
                       right: 0,
                       child: Container(
                         padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
+                        decoration: const BoxDecoration(
                           color: card,
                           shape: BoxShape.circle,
                         ),
                         child: Container(
                           width: 18,
                           height: 18,
-                          decoration: BoxDecoration(
+                          decoration: const BoxDecoration(
                             color: neon,
                             shape: BoxShape.circle,
                           ),
@@ -259,49 +245,48 @@ class ProfileScreen extends ConsumerWidget {
                       const SizedBox(height: 4),
                       Text(
                         (profile.email ?? '').isNotEmpty ? profile.email! : 'No email linked',
-                        style: TextStyle(color: muted, fontSize: 12),
+                        style: const TextStyle(color: muted, fontSize: 12),
                       ),
-                        const SizedBox(height: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                neon.withOpacity(0.15),
-                                neon.withOpacity(0.05),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: neon.withOpacity(0.3)),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                CupertinoIcons.rosette,
-                                color: neon,
-                                size: 14,
-                              ),
-                              SizedBox(width: 5),
-                              Text(
-                                'Premium',
-                                style: TextStyle(
-                                  color: neon,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              neon.withOpacity(0.15),
+                              neon.withOpacity(0.05),
                             ],
                           ),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: neon.withOpacity(0.3)),
                         ),
-                      ],
-                    ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              CupertinoIcons.rosette,
+                              color: neon,
+                              size: 14,
+                            ),
+                            SizedBox(width: 5),
+                            Text(
+                              'Premium',
+                              style: TextStyle(
+                                color: neon,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                Icon(CupertinoIcons.pencil, color: muted, size: 20),
+                const Icon(CupertinoIcons.pencil, color: muted, size: 20),
               ],
             ),
           ),
@@ -389,7 +374,7 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(label, style: TextStyle(color: muted, fontSize: 11)),
+                Text(label, style: const TextStyle(color: muted, fontSize: 11)),
               ],
             ),
           ),
@@ -512,7 +497,7 @@ class ProfileScreen extends ConsumerWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -524,7 +509,7 @@ class ProfileScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(subtitle, style: TextStyle(color: muted, fontSize: 11)),
+          Text(subtitle, style: const TextStyle(color: muted, fontSize: 11)),
           const Spacer(),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
@@ -540,7 +525,7 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildMenuSection(BuildContext context) {
+  Widget _buildMenuSection(BuildContext context, WidgetRef ref) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
@@ -557,7 +542,7 @@ class ProfileScreen extends ConsumerWidget {
               ),
             ),
           ),
-          ..._menuItems().asMap().entries.map((e) => _menuTile(context, e.value, e.key)),
+          ..._menuItems().asMap().entries.map((e) => _menuTile(context, ref, e.value, e.key)),
         ],
       ),
     );
@@ -566,8 +551,7 @@ class ProfileScreen extends ConsumerWidget {
   Future<void> _handleLogout(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder:
-          (_) => AlertDialog(
+      builder: (_) => AlertDialog(
             backgroundColor: card,
             title: const Text('Log Out', style: TextStyle(color: Colors.white)),
             content: const Text(
@@ -594,7 +578,7 @@ class ProfileScreen extends ConsumerWidget {
     AppRouter.go('/login');
   }
 
-  Widget _menuTile(BuildContext context, Map<String, dynamic> item, int index) {
+  Widget _menuTile(BuildContext context, WidgetRef ref, Map<String, dynamic> item, int index) {
     final bool isDanger = item['danger'] == true;
     final Color color = item['color'] as Color;
 
@@ -619,7 +603,7 @@ class ProfileScreen extends ConsumerWidget {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: () => _handleMenuTap(context, item['label'] as String),
+            onTap: () => _handleMenuTap(context, ref, item['label'] as String),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               child: Row(
@@ -660,7 +644,7 @@ class ProfileScreen extends ConsumerWidget {
                             padding: const EdgeInsets.only(top: 2),
                             child: Text(
                               item['subtitle'] as String,
-                              style: TextStyle(color: muted, fontSize: 11),
+                              style: const TextStyle(color: muted, fontSize: 11),
                             ),
                           ),
                       ],
@@ -681,58 +665,58 @@ class ProfileScreen extends ConsumerWidget {
   }
 
   List<Map<String, dynamic>> _menuItems() => [
-    {
-      'icon': CupertinoIcons.person,
-      'label': 'Edit Profile',
-      'subtitle': 'Update your information',
-      'color': neon,
-      'danger': false,
-    },
-    {
-      'icon': CupertinoIcons.creditcard,
-      'label': 'Subscription',
-      'subtitle': 'Premium - Renews Mar 15',
-      'color': sky,
-      'danger': false,
-    },
-    {
-      'icon': CupertinoIcons.bell,
-      'label': 'Notifications',
-      'subtitle': 'Manage alerts',
-      'color': lilac,
-      'danger': false,
-    },
-    {
-      'icon': CupertinoIcons.shield,
-      'label': 'Privacy & Security',
-      'subtitle': null,
-      'color': Colors.white54,
-      'danger': false,
-    },
-    {
-      'icon': CupertinoIcons.question_circle,
-      'label': 'Help & Support',
-      'subtitle': null,
-      'color': Colors.white54,
-      'danger': false,
-    },
-    {
-      'icon': CupertinoIcons.square_arrow_right,
-      'label': 'Log Out',
-      'subtitle': null,
-      'color': coral,
-      'danger': true,
-    },
-  ];
+        {
+          'icon': CupertinoIcons.person,
+          'label': 'Edit Profile',
+          'subtitle': 'Update your information',
+          'color': neon,
+          'danger': false,
+        },
+        {
+          'icon': CupertinoIcons.creditcard,
+          'label': 'Subscription',
+          'subtitle': 'Premium - Renews Mar 15',
+          'color': sky,
+          'danger': false,
+        },
+        {
+          'icon': CupertinoIcons.bell,
+          'label': 'Notifications',
+          'subtitle': 'Manage alerts',
+          'color': lilac,
+          'danger': false,
+        },
+        {
+          'icon': CupertinoIcons.shield,
+          'label': 'Privacy & Security',
+          'subtitle': null,
+          'color': Colors.white54,
+          'danger': false,
+        },
+        {
+          'icon': CupertinoIcons.question_circle,
+          'label': 'Help & Support',
+          'subtitle': null,
+          'color': Colors.white54,
+          'danger': false,
+        },
+        {
+          'icon': CupertinoIcons.square_arrow_right,
+          'label': 'Log Out',
+          'subtitle': null,
+          'color': coral,
+          'danger': true,
+        },
+      ];
 
-  void _handleMenuTap(BuildContext context, String label) {
+  void _handleMenuTap(BuildContext context, WidgetRef ref, String label) {
     _softTap();
     if (label == 'Log Out') {
       _handleLogout(context);
       return;
     }
     if (label == 'Edit Profile') {
-      AppRouter.push('/edit-profile');
+      startProfileEditFromHome(ref);
       return;
     }
     _showInfoSheet(context, title: label, message: 'Not implemented yet.');

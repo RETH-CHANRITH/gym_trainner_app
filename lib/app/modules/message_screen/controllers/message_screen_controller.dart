@@ -1,41 +1,63 @@
-import 'package:get/get.dart';
+import 'dart:async';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../services/chat_service.dart';
 
-class MessageScreenController extends GetxController {
-  final messages =
-      <Map<String, dynamic>>[
-        {
-          'text':
-              "Hi! Ready for today's workout? Let me know if you have any questions!",
-          'isMe': false,
-          'time': '9:00 AM',
-          'status': null,
-        },
-        {
-          'text': 'Hi Coach! Should I eat before or after my morning workout?',
-          'isMe': true,
-          'time': '9:02 AM',
-          'status': 'read',
-        },
-        {
-          'text':
-              "A light snack before can help with energy - depends on your goals. Let's discuss!",
-          'isMe': false,
-          'time': '9:04 AM',
-          'status': null,
-        },
-        {
-          'text': 'That makes sense. What do you recommend for a 6am session?',
-          'isMe': true,
-          'time': '9:05 AM',
-          'status': 'read',
-        },
-        {
-          'text': 'Banana + peanut butter 30min before. Simple, effective.',
-          'isMe': false,
-          'time': '9:07 AM',
-          'status': null,
-        },
-      ].obs;
+class MessageScreenState {
+  final List<Map<String, dynamic>> messages;
+  final bool showExtras;
+
+  MessageScreenState({
+    required this.messages,
+    this.showExtras = false,
+  });
+
+  MessageScreenState copyWith({
+    List<Map<String, dynamic>>? messages,
+    bool? showExtras,
+  }) {
+    return MessageScreenState(
+      messages: messages ?? this.messages,
+      showExtras: showExtras ?? this.showExtras,
+    );
+  }
+}
+
+class MessageScreenController extends Notifier<MessageScreenState> {
+  final ChatService _chatService = ChatService();
+  StreamSubscription<List<ChatMessage>>? _chatSub;
+  String? _chatId;
+
+  @override
+  MessageScreenState build() {
+    ref.onDispose(() {
+      _chatSub?.cancel();
+    });
+    return MessageScreenState(messages: const []);
+  }
+
+  Future<void> initChat(String trainerId) async {
+    if (trainerId.isEmpty) return;
+    
+    // Cancel any existing subscription
+    await _chatSub?.cancel();
+    
+    try {
+      _chatId = await _chatService.getOrCreateChat(trainerId);
+      if (_chatId != null) {
+        _chatSub = _chatService.getMessagesStream(_chatId!).listen((chatMsgs) {
+          final mapped = chatMsgs.map((m) => {
+            'text': m.text,
+            'isMe': m.isMe,
+            'time': m.time,
+            'status': m.status,
+          }).toList();
+          state = state.copyWith(messages: mapped);
+        });
+      }
+    } catch (_) {
+      // Fail silently, maintaining previous or empty state
+    }
+  }
 
   final quickReplies = <String>[
     'Sounds good!',
@@ -44,26 +66,28 @@ class MessageScreenController extends GetxController {
     'Let\'s go!',
   ];
 
-  final showExtras = false.obs;
-
-  void toggleExtras() => showExtras.value = !showExtras.value;
-
-  void hideExtras() => showExtras.value = false;
-
-  void sendMessage(String text) {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) return;
-    messages.add({
-      'text': trimmed,
-      'isMe': true,
-      'time': 'Now',
-      'status': 'sent',
-    });
-    hideExtras();
+  void toggleExtras() {
+    state = state.copyWith(showExtras: !state.showExtras);
   }
 
-  @override
-  void onClose() {
-    super.onClose();
+  void hideExtras() {
+    state = state.copyWith(showExtras: false);
+  }
+
+  Future<void> sendMessage(String text) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty || _chatId == null) return;
+    
+    try {
+      await _chatService.sendMessage(_chatId!, trimmed);
+      state = state.copyWith(showExtras: false);
+    } catch (_) {
+      // Handle send failure
+    }
   }
 }
+
+final messageScreenControllerProvider =
+    NotifierProvider<MessageScreenController, MessageScreenState>(
+  MessageScreenController.new,
+);

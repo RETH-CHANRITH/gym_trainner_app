@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:get/get.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../config/glass_ui.dart';
+import '../../../routes/app_router.dart';
 import '../controllers/streak_details_controller.dart';
 
 // ─── Design Tokens ──────────────────────────────────────────────────────────
@@ -16,11 +17,13 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class StreakDetailsView extends GetView<StreakDetailsController> {
+class StreakDetailsView extends ConsumerWidget {
   const StreakDetailsView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(streakDetailsControllerProvider);
+
     return Scaffold(
       backgroundColor: ink,
       appBar: AppBar(
@@ -44,115 +47,109 @@ class StreakDetailsView extends GetView<StreakDetailsController> {
             child: Column(
               children: [
                 // ─── Streak Counter ────────────────────────────────────────
-                Obx(
-                  () => Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 32),
-                    decoration: BoxDecoration(
-                      color: card,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: stroke),
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(
-                              CupertinoIcons.flame,
-                              color: coral,
-                              size: 32,
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 32),
+                  decoration: BoxDecoration(
+                    color: card,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: stroke),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            CupertinoIcons.flame,
+                            color: coral,
+                            size: 32,
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            '${state.streak}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 48,
+                              fontWeight: FontWeight.bold,
                             ),
-                            const SizedBox(width: 12),
-                            Text(
-                              '${controller.streak.value}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 48,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          controller.streak.value == 1
-                              ? 'Day Streak'
-                              : 'Days Streak',
-                          style: const TextStyle(color: coral, fontSize: 18),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Keep it up! 🔥',
-                          style: TextStyle(color: muted, fontSize: 14),
-                        ),
-                      ],
-                    ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        state.streak == 1
+                            ? 'Day Streak'
+                            : 'Days Streak',
+                        style: const TextStyle(color: coral, fontSize: 18),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Keep it up! 🔥',
+                        style: TextStyle(color: muted, fontSize: 14),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 32),
 
                 // ─── Streak History ────────────────────────────────────────
-                Text(
+                const Text(
                   'Last 7 Days',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Colors.white,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 16),
-                Obx(
-                  () => Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: List.generate(
-                      controller.streakHistory.length > 7
-                          ? 7
-                          : controller.streakHistory.length,
-                      (index) {
-                        final item =
-                            controller.streakHistory[controller
-                                    .streakHistory
-                                    .length -
-                                7 +
-                                index];
-                        return Container(
-                          width: 45,
-                          height: 60,
-                          decoration: BoxDecoration(
-                            color: item['completed'] ? coral : raised,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: stroke),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                item['dayOfWeek'],
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: List.generate(
+                    state.streakHistory.length > 7
+                        ? 7
+                        : state.streakHistory.length,
+                    (index) {
+                      final startIndex = state.streakHistory.length > 7 
+                          ? state.streakHistory.length - 7 
+                          : 0;
+                      final item = state.streakHistory[startIndex + index];
+                      return Container(
+                        width: 45,
+                        height: 60,
+                        decoration: BoxDecoration(
+                          color: item['completed'] ? coral : raised,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: stroke),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              item['dayOfWeek'],
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
                               ),
-                              const SizedBox(height: 4),
-                              if (item['completed'])
-                                const Icon(
-                                  CupertinoIcons.checkmark_circle_fill,
-                                  color: Colors.white,
-                                  size: 20,
-                                )
-                              else
-                                const Icon(
-                                  CupertinoIcons.circle,
-                                  color: muted,
-                                  size: 20,
-                                ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+                            ),
+                            const SizedBox(height: 4),
+                            if (item['completed'])
+                              const Icon(
+                                CupertinoIcons.checkmark_circle_fill,
+                                color: Colors.white,
+                                size: 20,
+                              )
+                            else
+                              const Icon(
+                                CupertinoIcons.circle,
+                                color: muted,
+                                size: 20,
+                              ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],

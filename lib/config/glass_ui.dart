@@ -1,6 +1,24 @@
 import 'dart:ui';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+/// Backdrop blur + Impeller GLES can abort on Android emulators/devices.
+bool get kUseBackdropBlur => defaultTargetPlatform != TargetPlatform.android;
+
+/// Applies [ImageFilter.blur] only when [kUseBackdropBlur] is true.
+Widget backdropBlur({
+  required Widget child,
+  double sigmaX = kGlassBlurSigma,
+  double sigmaY = kGlassBlurSigma,
+}) {
+  if (!kUseBackdropBlur) return child;
+  return BackdropFilter(
+    filter: ImageFilter.blur(sigmaX: sigmaX, sigmaY: sigmaY),
+    child: child,
+  );
+}
 
 // ── Shared glass design tokens ─────────────────────────────────────────────────
 const Color kInk = Color(0xFF07010E);
@@ -134,11 +152,7 @@ class LiquidTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: kGlassBlurSigma,
-          sigmaY: kGlassBlurSigma,
-        ),
+      child: backdropBlur(
         child: Container(
           padding: padding,
           decoration: glassDecoration(
@@ -241,11 +255,9 @@ PreferredSizeWidget glassAppBar({required String title, VoidCallback? onBack}) {
   return PreferredSize(
     preferredSize: const Size.fromHeight(64),
     child: ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: kAppBarBlurSigma,
-          sigmaY: kAppBarBlurSigma,
-        ),
+      child: backdropBlur(
+        sigmaX: kAppBarBlurSigma,
+        sigmaY: kAppBarBlurSigma,
         child: Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(

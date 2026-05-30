@@ -9,7 +9,10 @@ import 'package:gym_trainer/app/modules/messaging/views/messaging_screen.dart';
 import '../controllers/home_controller.dart';
 
 class HomeView extends ConsumerWidget {
-  const HomeView({super.key});
+  const HomeView({super.key, this.shellChild});
+
+  /// Child from [ShellRoute]; tab bodies are managed internally.
+  final Widget? shellChild;
 
   static const Color ink = Color(0xFF0A0A0F);
   static const Color surface = Color(0xFF111118);
@@ -25,7 +28,7 @@ class HomeView extends ConsumerWidget {
       _buildHomeBody(ref),
       const FavouriteView(),
       const MessagingScreen(),
-      const ProfileScreen(),
+      const ProfileScreen(embedded: true),
     ];
 
     return Scaffold(

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../config/glass_ui.dart';
 import '../../../routes/app_router.dart';
+import '../controllers/messaging_controller.dart';
 
 // ─── Design Tokens ─────────────────────────────────────────────────────────
 const Color ink = Color(0xFF0A0A0F);
@@ -15,14 +17,14 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class MessagingScreen extends StatefulWidget {
+class MessagingScreen extends ConsumerStatefulWidget {
   const MessagingScreen({super.key});
 
   @override
-  State<MessagingScreen> createState() => _MessagingScreenState();
+  ConsumerState<MessagingScreen> createState() => _MessagingScreenState();
 }
 
-class _MessagingScreenState extends State<MessagingScreen> {
+class _MessagingScreenState extends ConsumerState<MessagingScreen> {
   int _tabIndex = 0;
   final _tabs = [
     {'label': 'All', 'icon': CupertinoIcons.chat_bubble_2},
@@ -30,66 +32,22 @@ class _MessagingScreenState extends State<MessagingScreen> {
     {'label': 'Online', 'icon': CupertinoIcons.circle},
   ];
 
-  static const List<Map<String, dynamic>> _conversations = [
-    {
-      'name': 'Alex Carter',
-      'specialty': 'Strength Coach',
-      'message': 'Ready for today\'s HIIT session?',
-      'time': '2m',
-      'unread': 2,
-      'online': true,
-      'portrait': 10,
-    },
-    {
-      'name': 'Jordan Miles',
-      'specialty': 'Yoga Instructor',
-      'message': 'Great progress on flexibility!',
-      'time': '1h',
-      'unread': 1,
-      'online': true,
-      'portrait': 11,
-    },
-    {
-      'name': 'Sam Rivera',
-      'specialty': 'Boxing Coach',
-      'message': 'See you tomorrow at 7am',
-      'time': '3h',
-      'unread': 0,
-      'online': false,
-      'portrait': 12,
-    },
-    {
-      'name': 'Chris Lee',
-      'specialty': 'Powerlifting',
-      'message': 'Your form looked great today',
-      'time': '1d',
-      'unread': 0,
-      'online': true,
-      'portrait': 13,
-    },
-    {
-      'name': 'Priya Shah',
-      'specialty': 'Pilates Expert',
-      'message': 'Don\'t forget to hydrate!',
-      'time': '2d',
-      'unread': 0,
-      'online': false,
-      'portrait': 47,
-    },
-  ];
-
-  List<Map<String, dynamic>> get _filtered {
-    if (_tabIndex == 1)
-      return _conversations.where((c) => (c['unread'] as int) > 0).toList();
-    if (_tabIndex == 2)
-      return _conversations.where((c) => c['online'] == true).toList();
-    return _conversations;
+  List<Map<String, dynamic>> _getFiltered(List<Map<String, dynamic>> conversations) {
+    if (_tabIndex == 1) {
+      return conversations.where((c) => (c['unread'] as int) > 0).toList();
+    }
+    if (_tabIndex == 2) {
+      return conversations.where((c) => c['online'] == true).toList();
+    }
+    return conversations;
   }
 
   @override
   Widget build(BuildContext context) {
-    final unreadCount =
-        _conversations.where((c) => (c['unread'] as int) > 0).length;
+    final conversations = ref.watch(messagingControllerProvider);
+    final filtered = _getFiltered(conversations);
+    final unreadCount = conversations.where((c) => (c['unread'] as int) > 0).length;
+
     return Scaffold(
       backgroundColor: ink,
       body: Stack(
@@ -99,21 +57,21 @@ class _MessagingScreenState extends State<MessagingScreen> {
             bottom: false,
             child: Column(
               children: [
-                _buildHeader(unreadCount),
+                _buildHeader(unreadCount, conversations.length),
                 const SizedBox(height: 24),
                 _buildTabs(),
                 const SizedBox(height: 20),
                 Expanded(
                   child:
-                      _filtered.isEmpty
+                      filtered.isEmpty
                           ? _buildEmptyState()
                           : ListView.builder(
                             physics: const BouncingScrollPhysics(),
                             padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
-                            itemCount: _filtered.length,
+                            itemCount: filtered.length,
                             itemBuilder:
                                 (context, index) => _buildConversationCard(
-                                  _filtered[index],
+                                  filtered[index],
                                   index,
                                 ),
                           ),
@@ -126,7 +84,7 @@ class _MessagingScreenState extends State<MessagingScreen> {
     );
   }
 
-  Widget _buildHeader(int unreadCount) {
+  Widget _buildHeader(int unreadCount, int totalCount) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
       child: Row(
@@ -165,7 +123,7 @@ class _MessagingScreenState extends State<MessagingScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${_conversations.length} conversations',
+                  '$totalCount conversations',
                   style: TextStyle(color: muted, fontSize: 13),
                 ),
               ],

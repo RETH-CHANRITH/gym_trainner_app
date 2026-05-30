@@ -57,12 +57,11 @@ final settingsControllerProvider = AutoDisposeNotifierProvider<SettingsControlle
 );
 
 class SettingsController extends AutoDisposeNotifier<SettingsState> {
-  late final UserProfileController _profileController;
   late final UserSupportService _support;
 
   @override
   SettingsState build() {
-    _profileController = ref.read(userProfileControllerProvider.notifier);
+    ref.watch(userProfileControllerProvider);
     _support = ref.read(userSupportServiceProvider);
     _loadPreferences();
     return const SettingsState();
@@ -130,7 +129,7 @@ class SettingsController extends AutoDisposeNotifier<SettingsState> {
 
       if (trimmedName != currentName) {
         await current.updateDisplayName(trimmedName);
-        _profileController.state = _profileController.state.copyWith(name: trimmedName);
+        ref.read(userProfileControllerProvider.notifier).updateName(trimmedName);
       }
 
       if (trimmedEmail != currentEmail) {
@@ -152,7 +151,7 @@ class SettingsController extends AutoDisposeNotifier<SettingsState> {
         );
         await current.reauthenticateWithCredential(credential);
         await current.updateEmail(trimmedEmail);
-        _profileController.state = _profileController.state.copyWith(email: trimmedEmail);
+        ref.read(userProfileControllerProvider.notifier).updateEmail(trimmedEmail);
         SnackbarService.show('Saved', 'Gmail changed successfully.');
       } else {
         SnackbarService.show('Saved', 'Profile updated successfully.');
@@ -175,7 +174,7 @@ class SettingsController extends AutoDisposeNotifier<SettingsState> {
   }
 
   Future<void> changeProfileImage() async {
-    await _profileController.pickAndUploadProfilePhoto();
+    await ref.read(userProfileControllerProvider.notifier).pickAndUploadProfilePhoto();
   }
 
   Future<bool> updatePasswordRealtime({

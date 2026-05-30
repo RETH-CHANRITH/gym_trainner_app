@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../../config/glass_ui.dart';
 import '../../controllers/admin_dashboard_notifier.dart';
@@ -27,7 +26,7 @@ class SecurityTab extends ConsumerWidget {
         Expanded(
           child: () {
             if (state.auditLogs.isEmpty) {
-              return EmptyStateWidget(
+              return const EmptyStateWidget(
                 title: 'No Audit Logs',
                 message: 'No administrative actions recorded yet',
                 icon: Icons.history_rounded,
@@ -191,8 +190,6 @@ class SecurityTab extends ConsumerWidget {
   }
 
   void _showLogDetails(BuildContext context, WidgetRef ref, Map<String, dynamic> log) {
-    final notifier = ref.read(adminDashboardNotifierProvider.notifier);
-    // use notifier if needed for any follow-up actions
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -238,6 +235,7 @@ class SecurityTab extends ConsumerWidget {
                       Text('After', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
                       const SizedBox(height: 8),
                       Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: Colors.black.withOpacity(0.3), borderRadius: BorderRadius.circular(8)), child: Text(log['after'].toString(), style: GoogleFonts.dmSans(fontSize: 10, color: kNeon.withOpacity(0.7)))),
+                      const SizedBox(height: 12),
                     ],
                   ),
               ],

@@ -698,7 +698,18 @@ class TrainerDetailsView extends ConsumerWidget {
             // Message button
             Expanded(
               child: GestureDetector(
-                onTap: () {},
+                onTap: () {
+                  AppRouter.push(
+                    '/message-screen',
+                    extra: {
+                      'name': ctrlState.trainerName,
+                      'specialty': ctrlState.specialty,
+                      'portrait': ctrlState.portrait,
+                      'online': ctrlState.isAvailable,
+                      'trainerId': ctrlState.trainerId,
+                    },
+                  );
+                },
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   decoration: BoxDecoration(

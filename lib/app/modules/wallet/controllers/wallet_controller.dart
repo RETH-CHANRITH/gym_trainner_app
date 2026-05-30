@@ -52,7 +52,7 @@ class WalletController extends Notifier<WalletState> {
   @override
   WalletState build() {
     unawaited(_load());
-    return WalletState(
+    return const WalletState(
       balance: 255.0,
       spentThisMonth: 270.0,
       totalSessions: 7,
@@ -109,7 +109,6 @@ class WalletController extends Notifier<WalletState> {
     );
   }
 
-  /// Groups all session debits by trainer name → total paid + session count.
   List<Map<String, dynamic>> get trainerSummary {
     final Map<String, Map<String, dynamic>> map = {};
     for (final t in state.transactions) {
@@ -133,8 +132,6 @@ class WalletController extends Notifier<WalletState> {
     list.sort((a, b) => (b['total'] as int).compareTo(a['total'] as int));
     return list;
   }
-
-  // ─── Actions ──────────────────────────────────────────────────────────────
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -186,7 +183,7 @@ class WalletController extends Notifier<WalletState> {
     _pushNotification(
       title: 'Deposit Successful',
       body:
-          '\$${amount.toStringAsFixed(0)} has been added to your wallet. New balance: \$${balance.value.toStringAsFixed(2)}.',
+          '\$${amount.toStringAsFixed(0)} has been added to your wallet. New balance: \$${state.balance.toStringAsFixed(2)}.',
       icon: 'payment',
       color: 'neon',
     );
@@ -196,8 +193,6 @@ class WalletController extends Notifier<WalletState> {
     );
   }
 
-  /// Deducts [amount] from the wallet to pay for a trainer session.
-  /// Returns true if successful, false if insufficient balance.
   bool payForSession(String trainerName, int amount, {int? portrait}) {
     if (amount > state.balance) {
       SnackbarService.show(

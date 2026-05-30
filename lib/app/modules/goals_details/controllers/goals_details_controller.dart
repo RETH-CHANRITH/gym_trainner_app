@@ -1,81 +1,101 @@
-import 'package:get/get.dart';
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class GoalsDetailsController extends GetxController {
+class GoalsDetailsState {
+  final int goalsCount;
+  final List<Map<String, dynamic>> goals;
+
+  GoalsDetailsState({
+    this.goalsCount = 0,
+    this.goals = const [],
+  });
+
+  GoalsDetailsState copyWith({
+    int? goalsCount,
+    List<Map<String, dynamic>>? goals,
+  }) {
+    return GoalsDetailsState(
+      goalsCount: goalsCount ?? this.goalsCount,
+      goals: goals ?? this.goals,
+    );
+  }
+}
+
+class GoalsDetailsController extends Notifier<GoalsDetailsState> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-
-  var goalsCount = 0.obs;
-  var goals = <Map<String, dynamic>>[].obs;
+  StreamSubscription? _goalsSub;
 
   @override
-  void onInit() {
-    super.onInit();
+  GoalsDetailsState build() {
     _listenToGoalsData();
+    ref.onDispose(() => _goalsSub?.cancel());
+    return GoalsDetailsState();
   }
 
   void _listenToGoalsData() {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
-    _firestore.collection('users').doc(user.uid).snapshots().listen((doc) {
+    _goalsSub = _firestore.collection('users').doc(user.uid).snapshots().listen((doc) {
       if (!doc.exists) return;
       final data = doc.data() ?? const <String, dynamic>{};
 
-      goalsCount.value = (data['goalsCount'] as num?)?.toInt() ?? 0;
-
-      // Generate sample goals for display
-      _generateSampleGoals();
+      final count = (data['goalsCount'] as num?)?.toInt() ?? 0;
+      state = state.copyWith(
+        goalsCount: count,
+        goals: _generateSampleGoals(count),
+      );
     });
   }
 
-  void _generateSampleGoals() {
+  List<Map<String, dynamic>> _generateSampleGoals(int count) {
     final sampleGoals = <Map<String, dynamic>>[
       {
         'title': 'Build Upper Body Strength',
         'description': 'Focus on chest, shoulders, and arms',
-        'progress': 65,
+        'progress': 0.65,
         'completed': false,
         'icon': '💪',
       },
       {
         'title': 'Improve Flexibility',
         'description': 'Daily yoga and stretching sessions',
-        'progress': 40,
+        'progress': 0.40,
         'completed': false,
         'icon': '🧘',
       },
       {
         'title': 'Run 5K in 25 mins',
         'description': 'Cardio endurance goal',
-        'progress': 75,
+        'progress': 0.75,
         'completed': false,
         'icon': '🏃',
       },
       {
         'title': 'Lose 5 lbs',
         'description': 'Achieve fitness milestone',
-        'progress': 50,
+        'progress': 0.50,
         'completed': false,
         'icon': '⚖️',
       },
       {
         'title': 'Perfect Your Form',
         'description': 'Master proper lifting technique',
-        'progress': 85,
+        'progress': 0.85,
         'completed': false,
         'icon': '✨',
       },
     ];
 
-    // Only show first goalsCount items or all if count is greater
-    if (goalsCount.value > 0) {
-      goals.assignAll(sampleGoals.take(goalsCount.value).toList());
+    if (count > 0) {
+      return sampleGoals.take(count).toList();
     }
-  }
-
-  @override
-  void onClose() {
-    super.onClose();
+    return [];
   }
 }
+
+final goalsDetailsControllerProvider = NotifierProvider<GoalsDetailsController, GoalsDetailsState>(
+  GoalsDetailsController.new,
+);

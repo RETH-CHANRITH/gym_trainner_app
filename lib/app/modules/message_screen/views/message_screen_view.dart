@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../routes/app_router.dart';
 import '../../../../config/glass_ui.dart';
+import '../controllers/message_screen_controller.dart';
 
 const Color ink = Color(0xFF0A0A0F);
 const Color card = Color(0xFF17171F);
@@ -13,13 +15,13 @@ const Color sky = Color(0xFF5CE8FF);
 const Color lilac = Color(0xFFA78BFA);
 const Color muted = Color(0xFF6B6B7E);
 
-class MessagingScreen extends StatefulWidget {
+class MessagingScreen extends ConsumerStatefulWidget {
   const MessagingScreen({super.key});
   @override
-  State<MessagingScreen> createState() => _MessagingScreenState();
+  ConsumerState<MessagingScreen> createState() => _MessagingScreenState();
 }
 
-class _MessagingScreenState extends State<MessagingScreen> {
+class _MessagingScreenState extends ConsumerState<MessagingScreen> {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
   bool _showExtras = false;
@@ -41,54 +43,21 @@ class _MessagingScreenState extends State<MessagingScreen> {
         'online': true,
       };
     }
+    var trainerId = (_trainer['trainerId'] ?? _trainer['id'] ?? '').toString();
+    if (trainerId.isEmpty) {
+      trainerId = 'mock_trainer_${_trainer['name'].toString().hashCode}';
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(messageScreenControllerProvider.notifier).initChat(trainerId);
+    });
   }
-
-  final List<Map<String, dynamic>> _messages = [
-    {
-      'text':
-          "Hi! Ready for today's workout? Let me know if you have any questions!",
-      'isMe': false,
-      'time': '9:00 AM',
-      'status': null,
-    },
-    {
-      'text': "Hi Coach! Should I eat before or after my morning workout?",
-      'isMe': true,
-      'time': '9:02 AM',
-      'status': 'read',
-    },
-    {
-      'text':
-          "A light snack before can help with energy — depends on your goals. Let's discuss!",
-      'isMe': false,
-      'time': '9:04 AM',
-      'status': null,
-    },
-    {
-      'text': "That makes sense. What do you recommend for a 6am session?",
-      'isMe': true,
-      'time': '9:05 AM',
-      'status': 'read',
-    },
-    {
-      'text': "Banana + peanut butter 30min before. Simple, effective 💪",
-      'isMe': false,
-      'time': '9:07 AM',
-      'status': null,
-    },
-  ];
 
   void _send() {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
+    ref.read(messageScreenControllerProvider.notifier).sendMessage(text);
+    _controller.clear();
     setState(() {
-      _messages.add({
-        'text': text,
-        'isMe': true,
-        'time': 'Now',
-        'status': 'sent',
-      });
-      _controller.clear();
       _showExtras = false;
     });
     Future.delayed(const Duration(milliseconds: 100), () {
@@ -103,6 +72,20 @@ class _MessagingScreenState extends State<MessagingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<MessageScreenState>(messageScreenControllerProvider, (prev, next) {
+      if (prev?.messages.length != next.messages.length) {
+        Future.delayed(const Duration(milliseconds: 150), () {
+          if (_scroll.hasClients) {
+            _scroll.animateTo(
+              _scroll.position.maxScrollExtent,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOut,
+            );
+          }
+        });
+      }
+    });
+
     return Scaffold(
       backgroundColor: ink,
       body: Stack(
@@ -311,19 +294,20 @@ class _MessagingScreenState extends State<MessagingScreen> {
   }
 
   Widget _buildList() {
+    final messages = ref.watch(messageScreenControllerProvider).messages;
     return ListView.builder(
       controller: _scroll,
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      itemCount: _messages.length,
+      itemCount: messages.length,
       itemBuilder: (context, i) {
-        final msg = _messages[i];
+        final msg = messages[i];
         final isMe = msg['isMe'] as bool;
         final showAvatar =
-            !isMe && (i == 0 || (_messages[i - 1]['isMe'] as bool));
+            !isMe && (i == 0 || (messages[i - 1]['isMe'] as bool));
         final isLast =
-            i == _messages.length - 1 ||
-            (_messages[i + 1]['isMe'] as bool) != isMe;
+            i == messages.length - 1 ||
+            (messages[i + 1]['isMe'] as bool) != isMe;
         return Padding(
           padding: EdgeInsets.only(bottom: isLast ? 14 : 3),
           child: Row(
@@ -393,7 +377,7 @@ class _MessagingScreenState extends State<MessagingScreen> {
                       child: Text(
                         msg['text'] as String,
                         style: TextStyle(
-                          color: isMe ? ink : Colors.white,
+                           color: isMe ? ink : Colors.white,
                           fontSize: 14,
                           height: 1.45,
                           fontWeight: FontWeight.w500,

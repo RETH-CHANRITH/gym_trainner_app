@@ -12,6 +12,7 @@ class GenderSelectionView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(genderSelectionControllerProvider);
     final controller = ref.read(genderSelectionControllerProvider.notifier);
 
     return Scaffold(

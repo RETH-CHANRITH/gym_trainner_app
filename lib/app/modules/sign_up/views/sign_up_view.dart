@@ -35,8 +35,9 @@ class SignUpView extends ConsumerWidget {
                   Center(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(28),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                      child: backdropBlur(
+                        sigmaX: 30,
+                        sigmaY: 30,
                         child: Container(
                           width: 100,
                           height: 100,
@@ -206,8 +207,9 @@ class SignUpView extends ConsumerWidget {
   }) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+      child: backdropBlur(
+        sigmaX: 30,
+        sigmaY: 30,
         child: TextField(
           controller: ctrl,
           obscureText: obscure,

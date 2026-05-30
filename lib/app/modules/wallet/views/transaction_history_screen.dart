@@ -38,7 +38,7 @@ class TransactionHistoryScreen extends ConsumerWidget {
                 _buildHeader(walletOnly),
                 const SizedBox(height: 24),
                 if (!walletOnly) ...[
-                  _buildTrainerSummary(state, context),
+                  _buildTrainerSummary(controller.trainerSummary, context, state),
                   const SizedBox(height: 28),
                 ],
                 _buildFullList(state, walletOnly, context),
@@ -101,8 +101,11 @@ class TransactionHistoryScreen extends ConsumerWidget {
   }
 
   // ─── Trainer Summary Cards ────────────────────────────────────────────────
-  Widget _buildTrainerSummary(wc.WalletState state, BuildContext context) {
-    final summary = state.trainerSummary;
+  Widget _buildTrainerSummary(
+    List<Map<String, dynamic>> summary,
+    BuildContext context,
+    wc.WalletState state,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -25,10 +25,25 @@ service cloud.firestore {
 
     // Users
     match /users/{uid} {
-      allow read: if isOwner(uid) || isAdmin();
+      allow read: if isOwner(uid) || isAdmin() || (resource != null && (resource.data.role == 'trainer' || resource.data.userType == 'trainer'));
       allow create: if isOwner(uid);
       allow update: if isOwner(uid) || isAdmin();
       allow delete: if isAdmin();
+    }
+
+    // Chats and Chat Messages
+    match /chats/{chatId} {
+      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid || resource.data.trainerId == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.trainerId == request.auth.uid);
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && (
+          get(/databases/$(database)/documents/chats/$(chatId)).data.userId == request.auth.uid ||
+          get(/databases/$(database)/documents/chats/$(chatId)).data.trainerId == request.auth.uid
+        );
+        allow create: if isSignedIn() && request.resource.data.senderId == request.auth.uid;
+      }
     }
 
     // Trainer applications

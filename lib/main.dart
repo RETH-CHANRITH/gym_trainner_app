@@ -51,7 +51,12 @@ void main() async {
 
   final container = ProviderContainer();
   unawaited(container.read(appBootstrapProvider).run());
-  runApp(UncontrolledProviderScope(container: container, child: GymTrainerApp()));
+  runApp(
+    ProviderScope(
+      parent: container,
+      child: const GymTrainerApp(),
+    ),
+  );
 }
 
 class GymTrainerApp extends StatelessWidget {

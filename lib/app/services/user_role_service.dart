@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class UserRoleService {
@@ -13,6 +14,13 @@ class UserRoleService {
     final prefs = await SharedPreferences.getInstance();
     final cachedRaw = prefs.getString('$_roleCachePrefix${user.uid}') ?? 'user';
     final cachedRole = _normalizeRole(cachedRaw);
+
+    String? fcmToken;
+    try {
+      fcmToken = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 3));
+    } catch (_) {
+      // Ignore FCM token retrieval errors (e.g. on emulator or offline)
+    }
 
     final ref = _firestore.collection('users').doc(user.uid);
     try {
@@ -28,6 +36,7 @@ class UserRoleService {
                 'email': user.email ?? '',
                 'role': 'user',
                 'isActive': true,
+                if (fcmToken != null) 'fcmToken': fcmToken,
                 'createdAt': FieldValue.serverTimestamp(),
                 'updatedAt': FieldValue.serverTimestamp(),
               })
@@ -43,6 +52,17 @@ class UserRoleService {
       final rawRole = (data['role'] ?? 'user').toString().toLowerCase();
       final role = _normalizeRole(rawRole);
       await prefs.setString('$_roleCachePrefix${user.uid}', role);
+
+      // Update user document with latest FCM token if it exists
+      final updateData = <String, dynamic>{
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (fcmToken != null) {
+        updateData['fcmToken'] = fcmToken;
+      }
+      try {
+        await ref.update(updateData).timeout(const Duration(seconds: 4));
+      } catch (_) {}
 
       return role;
     } catch (_) {

@@ -7,11 +7,11 @@ class GetStartedState {
 }
 
 final getStartedControllerProvider =
-    AutoDisposeNotifierProvider<GetStartedController, GetStartedState>(
+    NotifierProvider<GetStartedController, GetStartedState>(
       GetStartedController.new,
     );
 
-class GetStartedController extends AutoDisposeNotifier<GetStartedState> {
+class GetStartedController extends Notifier<GetStartedState> {
   @override
   GetStartedState build() {
     return const GetStartedState();

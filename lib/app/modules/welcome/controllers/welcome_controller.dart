@@ -7,11 +7,11 @@ class WelcomeState {
 }
 
 final welcomeControllerProvider =
-    AutoDisposeNotifierProvider<WelcomeController, WelcomeState>(
+    NotifierProvider<WelcomeController, WelcomeState>(
       WelcomeController.new,
     );
 
-class WelcomeController extends AutoDisposeNotifier<WelcomeState> {
+class WelcomeController extends Notifier<WelcomeState> {
   @override
   WelcomeState build() {
     return const WelcomeState();

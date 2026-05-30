@@ -22,6 +22,7 @@ class WelcomeView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(welcomeControllerProvider);
     final controller = ref.read(welcomeControllerProvider.notifier);
     return Scaffold(
       backgroundColor: ink,

@@ -12,6 +12,7 @@ class GetStartedView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(getStartedControllerProvider);
     final controller = ref.read(getStartedControllerProvider.notifier);
     return Scaffold(
       backgroundColor: kInk,
@@ -27,8 +28,9 @@ class GetStartedView extends ConsumerWidget {
                   // Glass logo
                   ClipRRect(
                     borderRadius: BorderRadius.circular(24),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                    child: backdropBlur(
+                      sigmaX: 16,
+                      sigmaY: 16,
                       child: Container(
                         width: 100,
                         height: 100,

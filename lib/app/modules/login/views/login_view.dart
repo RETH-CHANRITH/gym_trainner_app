@@ -36,8 +36,9 @@ class LoginView extends ConsumerWidget {
                   Center(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(28),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                      child: backdropBlur(
+                        sigmaX: 30,
+                        sigmaY: 30,
                         child: Container(
                           width: 100,
                           height: 100,
@@ -97,8 +98,9 @@ class LoginView extends ConsumerWidget {
                   const SizedBox(height: 8),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(16),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                    child: backdropBlur(
+                      sigmaX: 30,
+                      sigmaY: 30,
                       child: TextField(
                         controller: controller.emailController,
                         style: const TextStyle(
@@ -126,8 +128,9 @@ class LoginView extends ConsumerWidget {
                   const SizedBox(height: 8),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(16),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                    child: backdropBlur(
+                      sigmaX: 30,
+                      sigmaY: 30,
                       child: TextField(
                         controller: controller.passwordController,
                         obscureText: true,
@@ -215,8 +218,9 @@ class LoginView extends ConsumerWidget {
                     height: 54,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(28),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                      child: backdropBlur(
+                        sigmaX: 30,
+                        sigmaY: 30,
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
                             side: BorderSide(

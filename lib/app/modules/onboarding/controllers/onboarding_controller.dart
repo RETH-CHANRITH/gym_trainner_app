@@ -17,11 +17,11 @@ class OnboardingState {
 }
 
 final onboardingControllerProvider =
-    AutoDisposeNotifierProvider<OnboardingController, OnboardingState>(
+    NotifierProvider<OnboardingController, OnboardingState>(
       OnboardingController.new,
     );
 
-class OnboardingController extends AutoDisposeNotifier<OnboardingState> {
+class OnboardingController extends Notifier<OnboardingState> {
   static const int totalPages = 3;
   late final PageController pageController;
 

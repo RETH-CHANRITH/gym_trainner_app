@@ -54,7 +54,7 @@ try {
 }
 
 // Import routes - will handle missing Firebase gracefully inside route files
-let authRoutes, userRoutes, trainerRoutes, bookingRoutes, adminRoutes;
+let authRoutes, userRoutes, trainerRoutes, bookingRoutes, adminRoutes, notificationRoutes;
 
 try {
   authRoutes = require('./src/routes/auth');
@@ -62,11 +62,12 @@ try {
   trainerRoutes = require('./src/routes/trainers');
   bookingRoutes = require('./src/routes/bookings');
   adminRoutes = require('./src/routes/admin');
+  notificationRoutes = require('./src/routes/notifications');
   console.log('✅ All routes loaded successfully');
 } catch (error) {
   console.log('⚠️ Route loading error:', error.message);
   // Create dummy routes if real ones fail
-  authRoutes = userRoutes = trainerRoutes = bookingRoutes = adminRoutes = require('express').Router();
+  authRoutes = userRoutes = trainerRoutes = bookingRoutes = adminRoutes = notificationRoutes = require('express').Router();
 }
 
 const app = express();
@@ -118,6 +119,7 @@ app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/trainers', trainerRoutes);
 app.use('/api/v1/bookings', bookingRoutes);
 app.use('/api/v1/admin', adminRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
 
 // 404 handler
 app.use((req, res) => {

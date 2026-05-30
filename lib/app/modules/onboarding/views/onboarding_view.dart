@@ -6,7 +6,16 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../controllers/onboarding_controller.dart';
 import '../../../../config/glass_ui.dart'
-  show liquidBackground, GlowOrb, kNeon, kSky, kLilac, kPink, kInk, kMuted;
+  show
+      liquidBackground,
+      GlowOrb,
+      backdropBlur,
+      kNeon,
+      kSky,
+      kLilac,
+      kPink,
+      kInk,
+      kMuted;
 
 // ── Local tokens ─────────────────────────────────────────────────────────────
 const _ink = kInk;
@@ -212,8 +221,9 @@ class _OnboardingPageState extends State<_OnboardingPage>
                   turns: _spinCtrl,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(36),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                    child: backdropBlur(
+                      sigmaX: 18,
+                      sigmaY: 18,
                       child: Container(
                         width: 130,
                         height: 130,
@@ -514,8 +524,9 @@ class _GlassChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(30),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+      child: backdropBlur(
+        sigmaX: 12,
+        sigmaY: 12,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
@@ -561,8 +572,9 @@ class _GlassBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(20),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+      child: backdropBlur(
+        sigmaX: 10,
+        sigmaY: 10,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
           decoration: BoxDecoration(

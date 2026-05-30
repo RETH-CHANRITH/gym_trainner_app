@@ -138,6 +138,14 @@ class UserProfileController extends Notifier<UserProfileState> {
     state = state.copyWith(fitnessLevel: fitnessLevel);
   }
 
+  void updateName(String name) {
+    state = state.copyWith(name: name);
+  }
+
+  void updateEmail(String email) {
+    state = state.copyWith(email: email);
+  }
+
   Future<void> updateProfile({
     required String fullName,
     required String selectedGender,
